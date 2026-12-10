@@ -55,12 +55,23 @@ if st.session_state.page == "REGISTRO CLÍNICO":
                 patients[name] = patients["NHC"].map(lambda x: "🟠" if x in present else "⚪")
             st.caption("🟠 Datos existentes, pendientes de validar · ⚪ Sin datos")
             visible = patients[["NHC","FECHA IQ","PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]].rename(columns={"TIPO_HERNIA":"HERNIA","PREOPERATORIO":"PRE","OPERATORIO":"IQ","POSTOPERATORIO":"POST","SEGUIMIENTO":"SEG"})
-            event = st.dataframe(visible, hide_index=True, use_container_width=True, on_select="rerun", selection_mode="single-row", key="patient_table_" + str(st.session_state.get("table_version",0)))
-            if event.selection.rows:
-                nhc_selected = str(visible.iloc[event.selection.rows[0]]["NHC"])
-                st.session_state.selected_nhc = nhc_selected
+            def open_patient(nhc):
+                st.session_state.selected_nhc = str(nhc)
                 navigate("FICHA")
-                st.rerun()
+            header = st.columns([3,3,1,1,1,1])
+            for col,label in zip(header,["NHC","FECHA IQ","PRE","IQ","POST","SEG"]):
+                col.markdown("**"+label+"**")
+            page_size = 25
+            total = len(visible)
+            page_count = max(1,(total+page_size-1)//page_size)
+            page_num = st.number_input("Página",min_value=1,max_value=page_count,value=1,step=1,key="list_page_"+str(query)+"_"+str(tipos))
+            for _, row in visible.iloc[(page_num-1)*page_size:page_num*page_size].iterrows():
+                c = st.columns([3,3,1,1,1,1],vertical_alignment="center")
+                c[0].button(str(row["NHC"]),key="open_"+str(row["NHC"]),on_click=open_patient,args=(row["NHC"],),use_container_width=True)
+                c[1].write(row["FECHA IQ"])
+                for col,k in zip(c[2:],["PRE","IQ","POST","SEG"]):
+                    col.write(row[k])
+            st.caption(f"{total} pacientes encontrados · Página {page_num} de {page_count}")
     except Exception as exc:
         st.error("No se pudo leer el registro: " + type(exc).__name__)
         import logging
