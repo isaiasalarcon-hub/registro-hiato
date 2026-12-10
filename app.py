@@ -22,6 +22,8 @@ if "page" not in st.session_state:
     st.session_state.page = "REGISTRO CLÍNICO"
 def navigate(page):
     st.session_state.page = page
+    if page == "REGISTRO CLÍNICO":
+        st.session_state.table_version = st.session_state.get("table_version",0) + 1
     st.session_state.scroll_top = True
 if st.session_state.pop("scroll_top", False):
     import streamlit.components.v1 as components
@@ -34,7 +36,7 @@ if st.session_state.page == "REGISTRO CLÍNICO":
     b.button("Actualizar", use_container_width=True)
     try:
         book = connect()
-        patients = pd.DataFrame(book.worksheet("PACIENTES").get_all_records())
+        patients = pd.DataFrame(book.worksheet("PACIENTES").get_all_records(numericise_ignore=["all"]))
         st.metric("Pacientes registrados", len(patients))
         if not patients.empty:
             patients["NHC"] = patients["NHC"].astype(str)
@@ -45,21 +47,24 @@ if st.session_state.page == "REGISTRO CLÍNICO":
             if query:
                 patients = patients[patients["NHC"].str.contains(query, regex=False, case=False)]
             if tipos:
-                patients = patients[patients["TIPO_HERNIA"].isin(tipos)]
+                patients = patients[patients["TIPO_HERNIA"].astype(str).isin(tipos)]
             patients["FECHA IQ"] = patients["_fecha"].dt.strftime("%d/%m/%Y").fillna("")
             for name in ["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]:
-                rows = book.worksheet(name).get_all_records()
+                rows = book.worksheet(name).get_all_records(numericise_ignore=["all"])
                 present = {str(row.get("NHC")) for row in rows if any(v not in ("",None) for k,v in row.items() if k!="NHC")}
                 patients[name] = patients["NHC"].map(lambda x: "🟠" if x in present else "⚪")
             st.caption("🟠 Datos existentes, pendientes de validar · ⚪ Sin datos")
-            visible = patients[["NHC","FECHA IQ","TIPO_HERNIA","PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]].rename(columns={"TIPO_HERNIA":"HERNIA","PREOPERATORIO":"PRE","OPERATORIO":"IQ","POSTOPERATORIO":"POST","SEGUIMIENTO":"SEG"})
-            event = st.dataframe(visible, hide_index=True, use_container_width=True, on_select="rerun", selection_mode="single-row", key="patient_table")
+            visible = patients[["NHC","FECHA IQ","PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]].rename(columns={"TIPO_HERNIA":"HERNIA","PREOPERATORIO":"PRE","OPERATORIO":"IQ","POSTOPERATORIO":"POST","SEGUIMIENTO":"SEG"})
+            event = st.dataframe(visible, hide_index=True, use_container_width=True, on_select="rerun", selection_mode="single-row", key="patient_table_" + str(st.session_state.get("table_version",0)))
             if event.selection.rows:
                 nhc_selected = str(visible.iloc[event.selection.rows[0]]["NHC"])
                 st.session_state.selected_nhc = nhc_selected
-                st.button("Abrir paciente " + nhc_selected, on_click=navigate, args=("FICHA",), use_container_width=True)
-    except Exception:
-        st.error("No se pudo leer el registro.")
+                navigate("FICHA")
+                st.rerun()
+    except Exception as exc:
+        st.error("No se pudo leer el registro: " + type(exc).__name__)
+        import logging
+        logging.exception("Error al leer registro")
 
 if st.session_state.page == "FICHA":
     nhc_selected = st.session_state.get("selected_nhc","")
@@ -71,7 +76,7 @@ if st.session_state.page == "FICHA":
             with tab:
                 sheets = ["PACIENTES",name] if name=="PREOPERATORIO" else [name]
                 for sheet in sheets:
-                    rows = [r for r in book.worksheet(sheet).get_all_records() if str(r.get("NHC"))==nhc_selected]
+                    rows = [r for r in book.worksheet(sheet).get_all_records(numericise_ignore=["all"]) if str(r.get("NHC"))==nhc_selected]
                     if rows:
                         for row in rows:
                             st.dataframe(pd.DataFrame([{"Campo":k,"Valor":str(v)} for k,v in row.items() if k!="NHC"]),hide_index=True,use_container_width=True)
