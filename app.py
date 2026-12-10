@@ -111,7 +111,7 @@ if st.session_state.page == "FICHA":
                         display_headers.remove("OPERADO_RESIDENTE")
                         display_headers.insert(display_headers.index("CIRUJANO")+1,"OPERADO_RESIDENTE")
                     for j,k in enumerate(display_headers):
-                        if k=="NHC": continue
+                        if k in ["NHC","DISTANCIA_EDA","DISTANCIA_EGD"]: continue
                         raw=str(old.get(k,"") or "")
                         key=f"edit_{nhc_selected}_{sheet}_{k}"
                         label=labels.get(k,k.replace("_"," ").capitalize())
