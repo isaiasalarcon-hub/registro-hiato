@@ -70,21 +70,77 @@ if st.session_state.page == "FICHA":
     nhc_selected = st.session_state.get("selected_nhc","")
     st.subheader("Paciente " + nhc_selected)
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
+    yesno = ["NO","SÍ"]
+    binary = "VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
+    opts = {k:yesno for k in binary}
+    opts.update({k:["NO","SÍ","NS"] for k in ["DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]})
+    opts.update({k:["NO","SÍ","NO REALIZADA"] for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]})
+    opts.update({"TIPO_HERNIA":["I","II","III","IV"],"LUGAR_CIRUGIA":["HOSPITAL GENERAL","HOSPITAL MILITAR"],"SEXO":["HOMBRE","MUJER"],"ASA":["I","II","III","IV"],"FUNDUPLICATURA":["NO","NISSEN","TOUPET","DOR"],"ABORDAJE":["LAPAROSCÓPICO","ROBÓTICO","ABIERTO"],"TIPO_MALLA":["NO","BIO-A","OMYRA","OTRA","PHASIX"],"REDO":["NO","REDO","TRIDO"],"CIRUJANO":["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"]})
+    maps = {k:{"0":"NO","1":"SÍ"} for k in binary}
+    for k in ["DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]: maps[k]={"0":"NO","1":"SÍ","2":"NS"}
+    for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]: maps[k]={"0":"NO","1":"SÍ","2":"NO REALIZADA"}
+    maps.update({"TIPO_MALLA":{"0":"NO","1":"BIO-A","2":"OMYRA","3":"OTRA"},"REDO":{"0":"NO","1":"REDO","2":"TRIDO"}})
+    numbers = "EDAD IMC DISTANCIA_EGD DISTANCIA_EDA PUNTOS_POSTERIORES PUNTOS_ANTERIORES ESTTOT ESTPOST SEGUIMIENTO_MESES TAMAÑO_RECIDIVA TAMAÑO_EGD1 TAMAÑO_EGD2".split()
+    labels={"FECHAINTERVENCION":"Fecha de cirugía","TIPO_HERNIA":"Tipo de hernia de hiato","VOLVULO_GASTRICO":"Vólvulo gástrico","INDICACIÓN":"Indicación","MOTIVO_INDICACIÓN":"Otra indicación / motivo","TRASTORNO_MOTOR_EGD":"Trastorno motor en tránsito baritado","TRASTORNO_MOTOR_MANO":"Trastorno motor en manometría","RGE_PHMETRÍA":"RGE en pHmetría"}
     try:
-        book = connect()
-        for tab, name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]), ["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
+        book=connect()
+        for tab,name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]),["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
             with tab:
-                sheets = ["PACIENTES",name] if name=="PREOPERATORIO" else [name]
-                for sheet in sheets:
-                    rows = [r for r in book.worksheet(sheet).get_all_records(numericise_ignore=["all"]) if str(r.get("NHC"))==nhc_selected]
-                    if rows:
-                        for row in rows:
-                            st.dataframe(pd.DataFrame([{"Campo":k,"Valor":str(v)} for k,v in row.items() if k!="NHC"]),hide_index=True,use_container_width=True)
-                    else:
-                        st.info("Sin datos registrados.")
-                st.caption("Consulta de datos. Edición de este bloque pendiente.")
-    except Exception:
-        st.error("No se pudo abrir la ficha.")
+                edits=[]
+                for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
+                    ws=book.worksheet(sheet)
+                    matrix=ws.get_all_values()
+                    headers=matrix[0]
+                    matches=[(i,dict(zip(headers,row))) for i,row in enumerate(matrix[1:],2) if row and str(row[0])==nhc_selected]
+                    idx,old=matches[0] if matches else (None,{"NHC":nhc_selected})
+                    new=dict(old)
+                    st.markdown("#### "+("Datos generales" if sheet=="PACIENTES" else sheet.capitalize()))
+                    for j,k in enumerate(headers):
+                        if k=="NHC": continue
+                        raw=str(old.get(k,"") or "")
+                        key=f"edit_{nhc_selected}_{sheet}_{k}"
+                        label=labels.get(k,k.replace("_"," ").capitalize())
+                        if k=="INGRESO_URGENTE" and new.get("VOLVULO_GASTRICO")!="SÍ": continue
+                        if k=="TIPO_MALLA" and new.get("MALLA")=="NO": continue
+                        if k=="CONVERSION" and new.get("ABORDAJE")=="ABIERTO": continue
+                        if k=="FECHA_REINTERVENCIÓN" and new.get("REINTERVENCION_MISMO_INGRESO")!="SÍ": continue
+                        if k=="FECHAEXITUS" and new.get("EXITUS")!="SÍ": continue
+                        if k in ["FECHA_REDO","MOTIVO_REDO"] and new.get("REINTERVENCIÓN")!="SÍ": continue
+                        if k=="INDICACIÓN":
+                            choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
+                            initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
+                            val="; ".join(st.pills(label,choices,default=initial,selection_mode="multi",key=key))
+                        elif k in opts:
+                            norm=raw[:-2] if raw.endswith(".0") else raw
+                            norm=maps.get(k,{}).get(norm,norm.upper())
+                            choices=list(opts[k])
+                            if norm and norm not in choices: choices.append(norm)
+                            index=choices.index(norm) if norm in choices else None
+                            if len(choices)<=4: val=st.radio(label,choices,index=index,horizontal=True,key=key)
+                            else: val=st.selectbox(label,choices,index=index,key=key)
+                        elif k.startswith("FECHA"):
+                            dt=pd.to_datetime(raw,errors="coerce")
+                            val=st.date_input(label,value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=key)
+                        elif k in numbers:
+                            try: initial=float(raw)
+                            except (ValueError,TypeError): initial=None
+                            val=st.number_input(label,value=initial,key=key)
+                        else:
+                            val=st.text_input(label,value=raw,key=key)
+                        new[k]="" if val is None else str(val)
+                    edits.append((sheet,idx,headers,new))
+                if st.button("Guardar "+name.lower(),key="save_"+name,use_container_width=True):
+                    writable=connect(write=True)
+                    for sheet,idx,headers,new in edits:
+                        ws=writable.worksheet(sheet)
+                        values=[new.get(k,"") for k in headers]
+                        if idx is None: ws.append_row(values,value_input_option="RAW")
+                        else: ws.update(range_name=f"A{idx}",values=[values],value_input_option="RAW")
+                    st.success("Datos guardados.")
+    except Exception as exc:
+        st.error("No se pudo abrir o guardar la ficha: "+type(exc).__name__)
+        import logging
+        logging.exception("Error ficha")
 
 if st.session_state.page == "PREOPERATORIO":
     with st.container():
