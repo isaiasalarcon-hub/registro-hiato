@@ -82,7 +82,7 @@ if st.session_state.page == "FICHA":
     st.subheader("Paciente " + nhc_selected)
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
     yesno = ["NO","SÍ"]
-    binary = "VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
+    binary = "OPERADO_RESIDENTE VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
     opts = {k:yesno for k in binary}
     opts.update({k:["NO","SÍ","NS"] for k in ["DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]})
     opts.update({k:["NO","SÍ","NO REALIZADA"] for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]})
@@ -92,7 +92,7 @@ if st.session_state.page == "FICHA":
     for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]: maps[k]={"0":"NO","1":"SÍ","2":"NO REALIZADA"}
     maps.update({"TIPO_MALLA":{"0":"NO","1":"BIO-A","2":"OMYRA","3":"OTRA"},"REDO":{"0":"NO","1":"REDO","2":"TRIDO"}})
     numbers = "EDAD IMC DISTANCIA_EGD DISTANCIA_EDA PUNTOS_POSTERIORES PUNTOS_ANTERIORES ESTTOT ESTPOST SEGUIMIENTO_MESES TAMAÑO_RECIDIVA TAMAÑO_EGD1 TAMAÑO_EGD2".split()
-    labels={"FECHAINTERVENCION":"Fecha de cirugía","TIPO_HERNIA":"Tipo de hernia de hiato","VOLVULO_GASTRICO":"Vólvulo gástrico","INDICACIÓN":"Indicación","MOTIVO_INDICACIÓN":"Otra indicación / motivo","TRASTORNO_MOTOR_EGD":"Trastorno motor en tránsito baritado","TRASTORNO_MOTOR_MANO":"Trastorno motor en manometría","RGE_PHMETRÍA":"RGE en pHmetría"}
+    labels={"CIRUJANO":"Cirujano responsable","OPERADO_RESIDENTE":"Operado por residente","FECHAINTERVENCION":"Fecha de cirugía","TIPO_HERNIA":"Tipo de hernia de hiato","VOLVULO_GASTRICO":"Vólvulo gástrico","INDICACIÓN":"Indicación","MOTIVO_INDICACIÓN":"Otra indicación / motivo","TRASTORNO_MOTOR_EGD":"Trastorno motor en tránsito baritado","TRASTORNO_MOTOR_MANO":"Trastorno motor en manometría","RGE_PHMETRÍA":"RGE en pHmetría"}
     try:
         book=connect()
         for tab,name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]),["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
@@ -106,7 +106,11 @@ if st.session_state.page == "FICHA":
                     idx,old=matches[0] if matches else (None,{"NHC":nhc_selected})
                     new=dict(old)
                     st.markdown("#### "+("Datos generales" if sheet=="PACIENTES" else sheet.capitalize()))
-                    for j,k in enumerate(headers):
+                    display_headers=list(headers)
+                    if sheet=="OPERATORIO" and "OPERADO_RESIDENTE" in display_headers:
+                        display_headers.remove("OPERADO_RESIDENTE")
+                        display_headers.insert(display_headers.index("CIRUJANO")+1,"OPERADO_RESIDENTE")
+                    for j,k in enumerate(display_headers):
                         if k=="NHC": continue
                         raw=str(old.get(k,"") or "")
                         key=f"edit_{nhc_selected}_{sheet}_{k}"
