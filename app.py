@@ -117,9 +117,88 @@ if st.session_state.page == "REGISTRO CLÍNICO":
         import logging
         logging.exception("Error al leer registro")
 
+def preop_fields(p, pre, prefix):
+    p,pre=dict(p),dict(pre)
+    def radio(d,k,label,choices,mapping=None):
+        raw=str(d.get(k,"") or "").strip()
+        norm=raw[:-2] if raw.endswith(".0") else raw
+        norm=(mapping or {}).get(norm,norm.upper())
+        value=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k)
+        if value is not None: d[k]=value
+        return value
+    def yn(d,k,label):
+        return radio(d,k,label,["SÍ","NO"],{"0":"NO","1":"SÍ","SI":"SÍ"})
+    with st.container(border=True):
+        st.markdown("#### Datos generales")
+        dt=pd.to_datetime(p.get("FECHAINTERVENCION",""),errors="coerce")
+        date=st.date_input("Fecha de cirugía",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=prefix+"date")
+        if date is not None: p["FECHAINTERVENCION"]=str(date)
+        a,b,c,d=st.columns([2,1,1,2])
+        with a: radio(p,"SEXO","Género",["HOMBRE","MUJER"],{"0":"MUJER","1":"HOMBRE"})
+        with b:
+            age=st.text_input("Edad",value=str(p.get("EDAD","")).removesuffix(".0"),key=prefix+"age")
+            if age and (not age.isdigit() or not 0<=int(age)<=120): st.error("Edad no válida")
+            elif age: p["EDAD"]=age
+        with c:
+            imc=st.text_input("IMC",value=str(p.get("IMC","")),key=prefix+"imc")
+            if imc: p["IMC"]=imc
+        with d: radio(p,"ASA","ASA",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
+    with st.container(border=True):
+        st.markdown("#### Hernia e indicación quirúrgica")
+        radio(p,"TIPO_HERNIA","Tipo de hernia",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
+        choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
+        raw=str(pre.get("INDICACIÓN",""))
+        initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
+        selected=st.pills("Indicación",choices,default=initial,selection_mode="multi",key=prefix+"ind") or []
+        if selected or initial: pre["INDICACIÓN"]="; ".join(selected)
+        if "OTRO" in selected: pre["MOTIVO_INDICACIÓN"]=st.text_input("Especificar otra indicación",value=str(pre.get("MOTIVO_INDICACIÓN","")),key=prefix+"otro")
+    with st.container(border=True):
+        st.markdown("#### Pruebas complementarias")
+        yn(pre,"ENDOSCOPIA","Endoscopia")
+        if yn(pre,"EGD","EGD")=="SÍ":
+            yn(pre,"TRASTORNO_MOTOR_EGD","Trastorno motor")
+            radio(pre,"PORCENT_ESTOMAGO","Tamaño de la hernia",["<25%","25–50%","50–75%","75–100%"],{"1":"<25%","2":"25–50%","3":"50–75%","4":"75–100%"})
+        if yn(pre,"MANOMETRIA","Manometría")=="SÍ": yn(pre,"TRASTORNO_MOTOR_MANO","Trastorno motor en manometría")
+        if yn(pre,"PHMETRIA","pHmetría")=="SÍ": yn(pre,"RGE_PHMETRÍA","RGE en pHmetría")
+        if yn(pre,"TC_PREOPERATORIO","TAC")=="SÍ":
+            if yn(pre,"OTROS_ORGANOS","Otros órganos")=="SÍ":
+                choices=["COLON","DELGADO","PANCREAS","BAZO"]
+                initial=[x.strip() for x in str(pre.get("ORGANOS_HERNIADOS","")).split(";") if x.strip() in choices]
+                pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
+    return p,pre
+
+def read_case(book,sheet,nhc):
+    matrix=book.worksheet(sheet).get_all_values()
+    headers=matrix[0]
+    for i,row in enumerate(matrix[1:],2):
+        if row and str(row[0])==nhc: return i,headers,dict(zip(headers,row))
+    return None,headers,{"NHC":nhc}
+
+def save_preop(nhc,p,pre):
+    book=connect(write=True)
+    requests=[]
+    for sheet,values in [("PACIENTES",p),("PREOPERATORIO",pre)]:
+        idx,headers,current=read_case(book,sheet,nhc)
+        ws=book.worksheet(sheet)
+        if idx is None:
+            current.update(values)
+            current["NHC"]=nhc
+            requests.append({"appendCells":{"sheetId":ws.id,"rows":[{"values":[{"userEnteredValue":{"stringValue":str(current.get(k,""))}} for k in headers]}],"fields":"userEnteredValue"}})
+        else:
+            for j,k in enumerate(headers):
+                if k!="NHC" and k in values and str(values[k])!=str(current.get(k,"")):
+                    requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":idx-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(values[k])}}]}],"fields":"userEnteredValue"}})
+    if requests: book.batch_update({"requests":requests})
+
 if st.session_state.page == "FICHA":
     nhc_selected = st.session_state.get("selected_nhc","")
-    st.subheader("Paciente " + nhc_selected)
+    try:
+        _,_,head=read_case(connect(),"PACIENTES",nhc_selected)
+        dt=pd.to_datetime(head.get("FECHAINTERVENCION",""),errors="coerce")
+        date_label="" if pd.isna(dt) else "  ·  FECHA DE CIRUGÍA: "+dt.strftime("%d/%m/%Y")
+    except Exception:
+        date_label=""
+    st.subheader("Paciente " + nhc_selected + date_label)
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
     yesno = ["NO","SÍ"]
     binary = "OPERADO_RESIDENTE VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
@@ -137,6 +216,15 @@ if st.session_state.page == "FICHA":
         book=connect()
         for tab,name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]),["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
             with tab:
+                if name=="PREOPERATORIO":
+                    _,_,p=read_case(book,"PACIENTES",nhc_selected)
+                    _,_,pre=read_case(book,"PREOPERATORIO",nhc_selected)
+                    pnew,prenew=preop_fields(p,pre,"pre_"+nhc_selected+"_")
+                    if st.button("Guardar preoperatorio",key="save_preop_new",use_container_width=True):
+                        save_preop(nhc_selected,pnew,prenew)
+                        st.session_state.saved_notice=True
+                        st.rerun()
+                    continue
                 edits=[]
                 for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
                     ws=book.worksheet(sheet)
@@ -202,49 +290,21 @@ if st.session_state.page == "FICHA":
         logging.exception("Error ficha")
 
 if st.session_state.page == "PREOPERATORIO":
-    with st.container(border=True):
-        nhc = st.text_input("Identificador ficticio (NHC)", placeholder="DEMO-001")
-        a,b = st.columns(2)
-        fecha = a.date_input("Fecha de cirugía")
-        lugar = b.radio("Lugar de cirugía", ["HOSPITAL GENERAL","HOSPITAL MILITAR"], index=None)
-        a,b = st.columns(2)
-        tipo = a.radio("Tipo de hernia de hiato", ["I","II","III","IV"], horizontal=True, index=None)
-        volvulo = b.radio("Vólvulo gástrico", ["SÍ","NO"], horizontal=True, index=None)
-        urgente = st.radio("Ingreso urgente", ["SÍ","NO"], horizontal=True, index=None, key="ingreso_urgente") if volvulo == "SÍ" else None
-        a,b,c,d = st.columns(4)
-        edad = a.number_input("Edad", min_value=0,max_value=120,value=None)
-        sexo = b.radio("Sexo", ["HOMBRE","MUJER"], horizontal=True, index=None)
-        imc = c.number_input("IMC",min_value=0.0,value=None)
-        asa = d.selectbox("ASA", ["I","II","III","IV"],index=None)
-        indicacion = st.pills("Indicación", ["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"], selection_mode="multi")
-        otro = st.text_input("Especificar otra indicación") if "OTRO" in indicacion else ""
-        sintomas = [st.radio(s,["SÍ","NO","NS"],horizontal=True,index=None) for s in ["Disfagia","Pirosis","Regurgitación"]]
-        guardar, cerrar = st.columns(2)
-        cerrar.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",), use_container_width=True)
-        if guardar.button("Guardar caso ficticio", disabled=not can_write, use_container_width=True):
-            if not re.fullmatch(r"DEMO-[0-9]{1,12}", nhc) or not all([lugar,tipo,volvulo]):
-                st.error("Utiliza un identificador DEMO- y completa hospital, tipo y vólvulo.")
-            elif "OTRO" in indicacion and not otro.strip():
-                st.error("Especifica la otra indicación.")
-            elif can_write:
-                try:
-                    book = connect(write=True)
-                    p = book.worksheet("PACIENTES")
-                    pre = book.worksheet("PREOPERATORIO")
-                    if nhc in p.col_values(1) or nhc in pre.col_values(1):
-                        st.error("Identificador duplicado.")
-                    else:
-                        def cells(values):
-                            return [{"userEnteredValue": {"numberValue": v} if isinstance(v, (int, float)) else {"stringValue": str(v or "")}} for v in values]
-                        book.batch_update({"requests": [
-                            {"appendCells": {"sheetId": p.id, "rows": [{"values": cells([nhc, str(fecha), lugar, tipo, volvulo, sexo, edad, imc, asa, "", "", "", urgente])}], "fields": "userEnteredValue"}},
-                            {"appendCells": {"sheetId": pre.id, "rows": [{"values": cells([nhc, otro.strip(), "; ".join(indicacion), *sintomas])}], "fields": "userEnteredValue"}}
-                        ]})
-                        st.session_state.saved_notice = True
-                        navigate("REGISTRO CLÍNICO")
-                        st.rerun()
-                except Exception:
-                    st.error("No se pudo guardar. Comprueba permisos de escritura y configuración.")
+    nhc=st.text_input("Identificador ficticio (NHC)",placeholder="DEMO-001")
+    p,pre=preop_fields({},{},"new_pre_")
+    a,b=st.columns(2)
+    b.button("Cerrar",on_click=navigate,args=("REGISTRO CLÍNICO",),use_container_width=True)
+    if a.button("Guardar caso ficticio",use_container_width=True):
+        if not re.fullmatch(r"DEMO-[0-9]{1,12}",nhc) or not p.get("FECHAINTERVENCION"):
+            st.error("Introduce un NHC DEMO válido y la fecha de cirugía.")
+        elif read_case(connect(),"PACIENTES",nhc)[0] is not None:
+            st.error("Identificador duplicado.")
+        else:
+            save_preop(nhc,p,pre)
+            st.session_state.saved_notice=True
+            st.session_state.selected_nhc=nhc
+            navigate("FICHA")
+            st.rerun()
 
 if st.session_state.page == "PITS-AI":
     st.info("Módulo de segmentación pendiente de desarrollo.")
