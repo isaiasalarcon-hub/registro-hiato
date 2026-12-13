@@ -323,12 +323,13 @@ if st.session_state.page == "FICHA":
                         st.rerun()
                     continue
                 if name=="OPERATORIO":
-                    idx,headers,old=read_case(book,name,nhc_selected)
+                    idx,headers,old=rows[name]
                     new=operator_fields(old,"op_"+nhc_selected+"_")
                     if st.button("Guardar operatorio",key="save_op_new",use_container_width=True):
                         writable=connect(write=True)
                         ws=writable.worksheet(name)
                         idx,headers,current=read_case(writable,name,nhc_selected)
+                        check_row(rows[name],(idx,headers,current))
                         if idx is None:
                             ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in headers],value_input_option="RAW")
                         else:
@@ -337,6 +338,7 @@ if st.session_state.page == "FICHA":
                                 if k!="NHC" and k in new and str(new[k])!=str(old.get(k,"")):
                                     requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":idx-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(new[k])}}]}],"fields":"userEnteredValue"}})
                             if requests: writable.batch_update({"requests":requests})
+                        st.session_state.pop("case_snapshot",None)
                         st.success("Datos guardados.")
                     continue
                 edits=[]
