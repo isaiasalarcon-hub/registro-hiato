@@ -6,7 +6,34 @@ import pandas as pd
 from google.oauth2.service_account import Credentials
 
 st.set_page_config(page_title="Registro de hernias de hiato", layout="wide")
-st.title("Registro de hernias de hiato")
+st.markdown("""<style>
+.stApp {background:#f0f5f8;color:#173b53;}
+html,body,button,input,textarea,select,p,label,h1,h2,h3,h4 {font-family:Arial,Helvetica,sans-serif !important;}
+[data-testid="stHeader"] {background:#173b53;}
+[data-testid="stSidebar"] {background:#e8eef5;}
+[data-testid="stMainBlockContainer"] {max-width:1180px;padding-top:1.4rem;}
+h1,h2,h3,h4 {color:#173b53;}
+.clinical-banner {background:#173b53;color:white;font-size:21px;font-weight:700;padding:17px 20px;border-radius:6px;margin-bottom:12px;}
+[data-testid="stVerticalBlock"] {gap:.55rem;}
+[data-testid="stWidgetLabel"] p {font-size:14px;font-weight:700;color:#173b53;}
+[data-testid="stButton"] button {background:#166987;color:white;border:1px solid #166987;border-radius:7px;min-height:36px;font-size:14px;}
+[data-testid="stButton"] button:hover {background:#104d65;color:white;}
+[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input {background:white;color:#172f40;font-size:14px;}
+[data-baseweb="input"],[data-baseweb="select"] > div {border-radius:6px;border-color:#cbd6df;background:white;}
+[data-testid="stTabs"] [role="tablist"] {gap:6px;flex-wrap:wrap;border:0;}
+[data-testid="stTabs"] [role="tab"] {background:#dce8ee;color:#173b53;border-radius:7px;padding:8px 14px;height:auto;min-height:38px;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {background:#166987;color:white;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {color:white;}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"],[data-testid="stTabs"] [data-baseweb="tab-border"] {display:none;}
+[data-testid="stVerticalBlockBorderWrapper"] {border-color:#d4dfe6;border-radius:10px;background:white;}
+[data-testid="stRadio"] [role="radiogroup"] {gap:6px;flex-wrap:wrap;}
+[data-testid="stRadio"] [role="radiogroup"] label {background:#e8eef5;border:1px solid #cbd9e3;border-radius:6px;padding:6px 12px;margin:0;}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {background:#166987;color:white;border-color:#166987;}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {color:white;}
+[data-testid="stMetric"] {background:white;border:1px solid #d5e0e7;border-radius:8px;padding:10px 16px;}
+@media(max-width:640px){.clinical-banner{font-size:16px;padding:12px;}[data-testid="stMainBlockContainer"]{padding-left:12px;padding-right:12px;}[data-testid="stTabs"] [role="tab"]{padding:7px 9px;font-size:12px;}}
+</style>""",unsafe_allow_html=True)
+st.markdown('<div class="clinical-banner">REGISTRO HERNIAS DE HIATO - EGB - VIRGEN DEL ROCÍO</div>',unsafe_allow_html=True)
 st.warning("Entorno público de demostración. Solo datos ficticios. No introducir datos de pacientes reales.")
 cols = ["NHC","FECHA_IQ","LUGAR_CIRUGIA","TIPO_HERNIA","VOLVULO_GASTRICO","EDAD","SEXO","IMC","ASA","INDICACION","DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]
 def connect(write=False):
@@ -110,39 +137,43 @@ if st.session_state.page == "FICHA":
                     if sheet=="OPERATORIO" and "OPERADO_RESIDENTE" in display_headers:
                         display_headers.remove("OPERADO_RESIDENTE")
                         display_headers.insert(display_headers.index("CIRUJANO")+1,"OPERADO_RESIDENTE")
-                    for j,k in enumerate(display_headers):
-                        if k in ["NHC","DISTANCIA_EDA","DISTANCIA_EGD"]: continue
-                        raw=str(old.get(k,"") or "")
-                        key=f"edit_{nhc_selected}_{sheet}_{k}"
-                        label=labels.get(k,k.replace("_"," ").capitalize())
-                        if k=="INGRESO_URGENTE" and new.get("VOLVULO_GASTRICO")!="SÍ": continue
-                        if k=="TIPO_MALLA" and new.get("MALLA")=="NO": continue
-                        if k=="CONVERSION" and new.get("ABORDAJE")=="ABIERTO": continue
-                        if k=="FECHA_REINTERVENCIÓN" and new.get("REINTERVENCION_MISMO_INGRESO")!="SÍ": continue
-                        if k=="FECHAEXITUS" and new.get("EXITUS")!="SÍ": continue
-                        if k in ["FECHA_REDO","MOTIVO_REDO"] and new.get("REINTERVENCIÓN")!="SÍ": continue
-                        if k=="INDICACIÓN":
-                            choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
-                            initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
-                            val="; ".join(st.pills(label,choices,default=initial,selection_mode="multi",key=key))
-                        elif k in opts:
-                            norm=raw[:-2] if raw.endswith(".0") else raw
-                            norm=maps.get(k,{}).get(norm,norm.upper())
-                            choices=list(opts[k])
-                            if norm and norm not in choices: choices.append(norm)
-                            index=choices.index(norm) if norm in choices else None
-                            if len(choices)<=4: val=st.radio(label,choices,index=index,horizontal=True,key=key)
-                            else: val=st.selectbox(label,choices,index=index,key=key)
-                        elif k.startswith("FECHA"):
-                            dt=pd.to_datetime(raw,errors="coerce")
-                            val=st.date_input(label,value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=key)
-                        elif k in numbers:
-                            try: initial=float(raw)
-                            except (ValueError,TypeError): initial=None
-                            val=st.number_input(label,value=initial,key=key)
-                        else:
-                            val=st.text_input(label,value=raw,key=key)
-                        new[k]="" if val is None else str(val)
+                    display_headers=[k for k in display_headers if k not in ["NHC","DISTANCIA_EDA","DISTANCIA_EGD"]]
+                    with st.container(border=True):
+                        field_columns=st.columns(2)
+                        for j,k in enumerate(display_headers):
+                            with field_columns[j%2]:
+                                if k in ["NHC","DISTANCIA_EDA","DISTANCIA_EGD"]: continue
+                                raw=str(old.get(k,"") or "")
+                                key=f"edit_{nhc_selected}_{sheet}_{k}"
+                                label=labels.get(k,k.replace("_"," ").capitalize())
+                                if k=="INGRESO_URGENTE" and new.get("VOLVULO_GASTRICO")!="SÍ": continue
+                                if k=="TIPO_MALLA" and new.get("MALLA")=="NO": continue
+                                if k=="CONVERSION" and new.get("ABORDAJE")=="ABIERTO": continue
+                                if k=="FECHA_REINTERVENCIÓN" and new.get("REINTERVENCION_MISMO_INGRESO")!="SÍ": continue
+                                if k=="FECHAEXITUS" and new.get("EXITUS")!="SÍ": continue
+                                if k in ["FECHA_REDO","MOTIVO_REDO"] and new.get("REINTERVENCIÓN")!="SÍ": continue
+                                if k=="INDICACIÓN":
+                                    choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
+                                    initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
+                                    val="; ".join(st.pills(label,choices,default=initial,selection_mode="multi",key=key))
+                                elif k in opts:
+                                    norm=raw[:-2] if raw.endswith(".0") else raw
+                                    norm=maps.get(k,{}).get(norm,norm.upper())
+                                    choices=list(opts[k])
+                                    if norm and norm not in choices: choices.append(norm)
+                                    index=choices.index(norm) if norm in choices else None
+                                    if len(choices)<=4: val=st.radio(label,choices,index=index,horizontal=True,key=key)
+                                    else: val=st.selectbox(label,choices,index=index,key=key)
+                                elif k.startswith("FECHA"):
+                                    dt=pd.to_datetime(raw,errors="coerce")
+                                    val=st.date_input(label,value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=key)
+                                elif k in numbers:
+                                    try: initial=float(raw)
+                                    except (ValueError,TypeError): initial=None
+                                    val=st.number_input(label,value=initial,key=key)
+                                else:
+                                    val=st.text_input(label,value=raw,key=key)
+                                new[k]="" if val is None else str(val)
                     edits.append((sheet,idx,headers,new))
                 if st.button("Guardar "+name.lower(),key="save_"+name,use_container_width=True):
                     writable=connect(write=True)
@@ -158,7 +189,7 @@ if st.session_state.page == "FICHA":
         logging.exception("Error ficha")
 
 if st.session_state.page == "PREOPERATORIO":
-    with st.container():
+    with st.container(border=True):
         nhc = st.text_input("Identificador ficticio (NHC)", placeholder="DEMO-001")
         a,b = st.columns(2)
         fecha = a.date_input("Fecha de cirugía")
