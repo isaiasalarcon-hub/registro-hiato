@@ -190,7 +190,7 @@ def preop_fields(p, pre, prefix):
                         pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
     return p,pre
 
-def operator_fields(old,prefix):
+def operator_fields(old,prefix,patient):
     d=dict(old)
     def pick(k,label,choices,mapping=None,dropdown=False):
         raw=str(d.get(k,"") or "").strip()
@@ -205,6 +205,8 @@ def operator_fields(old,prefix):
         return pick(k,label,["SÍ","NO"],{"0":"NO","1":"SÍ","SI":"SÍ"})
     with st.container(border=True):
         st.markdown("#### Datos de la intervención")
+        d["LUGAR_CIRUGIA"]=patient.get("LUGAR_CIRUGIA","")
+        pick("LUGAR_CIRUGIA","Lugar de intervención",["GENERAL","MILITAR"],{"HOSPITAL GENERAL":"GENERAL","HOSPITAL MILITAR":"MILITAR"})
         pick("REDO","Cirugía de revisión",["SÍ","NO"],{"0":"NO","1":"SÍ","2":"SÍ","REDO":"SÍ","TRIDO":"SÍ"})
         pick("CIRUJANO","Cirujano responsable",["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"],dropdown=True)
         yn("OPERADO_RESIDENTE","Operado por residente")
@@ -237,6 +239,10 @@ def operator_fields(old,prefix):
                 with st.container(border=True):
                     yn("FIJACIÓN_VALVA","Fijación de valva")
                     yn("FIJACION_ESOFAGO","Fijación de esófago")
+        if fund=="TOUPET":
+            with right:
+                with st.container(border=True):
+                    pick("SUTURA_TOUPET","Sutura de funduplicatura",["PUNTOS SUELTOS","VLOC"])
         yn("GASTROPEXIA","Gastropexia")
     return d
 
@@ -324,12 +330,19 @@ if st.session_state.page == "FICHA":
                     continue
                 if name=="OPERATORIO":
                     idx,headers,old=rows[name]
-                    new=operator_fields(old,"op_"+nhc_selected+"_")
+                    new=operator_fields(old,"op_"+nhc_selected+"_",rows["PACIENTES"][2])
+                    place=new.pop("LUGAR_CIRUGIA","")
                     if st.button("Guardar operatorio",key="save_op_new",use_container_width=True):
                         writable=connect(write=True)
                         ws=writable.worksheet(name)
                         idx,headers,current=read_case(writable,name,nhc_selected)
                         check_row(rows[name],(idx,headers,current))
+                        pi,ph,pc=read_case(writable,"PACIENTES",nhc_selected)
+                        check_row(rows["PACIENTES"],(pi,ph,pc))
+                        if place in ["GENERAL","MILITAR"] and pi is not None:
+                            canonical="HOSPITAL "+place
+                            if pc.get("LUGAR_CIRUGIA")!=canonical:
+                                writable.worksheet("PACIENTES").update_cell(pi,ph.index("LUGAR_CIRUGIA")+1,canonical)
                         if idx is None:
                             ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in headers],value_input_option="RAW")
                         else:
