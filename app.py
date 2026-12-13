@@ -42,6 +42,15 @@ h1,h2,h3,h4 {color:#173b53;}
 .st-key-patient_list [data-testid="stHorizontalBlock"] {gap:8px;}
 .st-key-patient_list [data-testid="stHorizontalBlock"] p {margin-bottom:0;}
 @media(max-width:640px){.st-key-patient_list [data-testid="stHorizontalBlock"] {gap:4px;}}
+
+[data-testid="stRadio"] [role="radiogroup"] label > div:first-child {display:none !important;}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {background:#d5e7ee;color:#173b53;border:1px solid #6798ab;box-shadow:none;}
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {color:#173b53;font-weight:600;}
+[data-testid="stRadio"] [role="radiogroup"] label:focus-within {outline:2px solid #6798ab;outline-offset:2px;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] {background:#d5e7ee;color:#173b53;border-bottom:2px solid #6798ab;}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {color:#173b53;}
+[data-testid="stTabs"] [data-baseweb="tab-highlight"] {background:#6798ab !important;}
+[data-testid="stTabs"] [role="tab"] {border-bottom:2px solid transparent;}
 </style>""",unsafe_allow_html=True)
 st.markdown('<div class="clinical-banner">REGISTRO HERNIAS DE HIATO - EGB - VIRGEN DEL ROCÍO</div>',unsafe_allow_html=True)
 st.warning("Entorno público de demostración. Solo datos ficticios. No introducir datos de pacientes reales.")
