@@ -32,6 +32,12 @@ h1,h2,h3,h4 {color:#173b53;}
 [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {color:white;}
 [data-testid="stMetric"] {background:white;border:1px solid #d5e0e7;border-radius:8px;padding:10px 16px;}
 @media(max-width:640px){.clinical-banner{font-size:16px;padding:12px;}[data-testid="stMainBlockContainer"]{padding-left:12px;padding-right:12px;}[data-testid="stTabs"] [role="tab"]{padding:7px 9px;font-size:12px;}}
+.st-key-patient_list [data-testid="stVerticalBlock"] {gap:0;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] {border-bottom:1px solid #e1e8ed;padding:3px 6px;min-height:34px;}
+.st-key-patient_list [data-testid="stHorizontalBlock"]:first-child {background:#e8eef5;}
+.st-key-patient_list [data-testid="stButton"] button {background:transparent;color:#173b53;border:0;border-radius:0;justify-content:flex-start;padding:0;min-height:28px;font-weight:400;}
+.st-key-patient_list [data-testid="stButton"] button:hover {background:#e8eef5;color:#166987;text-decoration:underline;}
+.st-key-patient_list [data-testid="stButton"] button p {color:inherit;}
 </style>""",unsafe_allow_html=True)
 st.markdown('<div class="clinical-banner">REGISTRO HERNIAS DE HIATO - EGB - VIRGEN DEL ROCÍO</div>',unsafe_allow_html=True)
 st.warning("Entorno público de demostración. Solo datos ficticios. No introducir datos de pacientes reales.")
@@ -70,11 +76,8 @@ if st.session_state.page == "REGISTRO CLÍNICO":
             patients["_fecha"] = pd.to_datetime(patients["FECHAINTERVENCION"], errors="coerce")
             patients = patients.sort_values("_fecha", ascending=False)
             query = st.text_input("Buscar NHC")
-            tipos = st.multiselect("Tipo de hernia", ["I","II","III","IV"])
             if query:
                 patients = patients[patients["NHC"].str.contains(query, regex=False, case=False)]
-            if tipos:
-                patients = patients[patients["TIPO_HERNIA"].astype(str).isin(tipos)]
             patients["FECHA IQ"] = patients["_fecha"].dt.strftime("%d/%m/%Y").fillna("")
             for name in ["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]:
                 rows = book.worksheet(name).get_all_records(numericise_ignore=["all"])
@@ -85,20 +88,17 @@ if st.session_state.page == "REGISTRO CLÍNICO":
             def open_patient(nhc):
                 st.session_state.selected_nhc = str(nhc)
                 navigate("FICHA")
-            header = st.columns([3,3,1,1,1,1])
-            for col,label in zip(header,["NHC","FECHA IQ","PRE","IQ","POST","SEG"]):
-                col.markdown("**"+label+"**")
-            page_size = 25
-            total = len(visible)
-            page_count = max(1,(total+page_size-1)//page_size)
-            page_num = st.number_input("Página",min_value=1,max_value=page_count,value=1,step=1,key="list_page_"+str(query)+"_"+str(tipos))
-            for _, row in visible.iloc[(page_num-1)*page_size:page_num*page_size].iterrows():
-                c = st.columns([3,3,1,1,1,1],vertical_alignment="center")
-                c[0].button(str(row["NHC"]),key="open_"+str(row["NHC"]),on_click=open_patient,args=(row["NHC"],),use_container_width=True)
-                c[1].write(row["FECHA IQ"])
-                for col,k in zip(c[2:],["PRE","IQ","POST","SEG"]):
-                    col.write(row[k])
-            st.caption(f"{total} pacientes encontrados · Página {page_num} de {page_count}")
+            with st.container(border=True,key="patient_list"):
+                header = st.columns([3,3,1,1,1,1])
+                for col,label in zip(header,["NHC","FECHA IQ","PRE","IQ","POST","SEG"]):
+                    col.markdown("**"+label+"**")
+                for _, row in visible.iterrows():
+                    c = st.columns([3,3,1,1,1,1],vertical_alignment="center")
+                    c[0].button(str(row["NHC"]),key="open_"+str(row["NHC"]),on_click=open_patient,args=(row["NHC"],),use_container_width=True)
+                    c[1].write(row["FECHA IQ"])
+                    for col,k in zip(c[2:],["PRE","IQ","POST","SEG"]):
+                        col.write(row[k])
+            st.caption(f"{len(visible)} pacientes encontrados")
     except Exception as exc:
         st.error("No se pudo leer el registro: " + type(exc).__name__)
         import logging
