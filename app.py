@@ -155,16 +155,38 @@ def preop_fields(p, pre, prefix):
     with st.container(border=True):
         st.markdown("#### Pruebas complementarias")
         yn(pre,"ENDOSCOPIA","Endoscopia")
-        if yn(pre,"EGD","EGD")=="SÍ":
-            yn(pre,"TRASTORNO_MOTOR_EGD","Trastorno motor")
-            radio(pre,"PORCENT_ESTOMAGO","Tamaño de la hernia",["<25%","25–50%","50–75%","75–100%"],{"1":"<25%","2":"25–50%","3":"50–75%","4":"75–100%"})
-        if yn(pre,"MANOMETRIA","Manometría")=="SÍ": yn(pre,"TRASTORNO_MOTOR_MANO","Trastorno motor en manometría")
-        if yn(pre,"PHMETRIA","pHmetría")=="SÍ": yn(pre,"RGE_PHMETRÍA","RGE en pHmetría")
-        if yn(pre,"TC_PREOPERATORIO","TAC")=="SÍ":
-            if yn(pre,"OTROS_ORGANOS","Otros órganos")=="SÍ":
-                choices=["COLON","DELGADO","PANCREAS","BAZO"]
-                initial=[x.strip() for x in str(pre.get("ORGANOS_HERNIADOS","")).split(";") if x.strip() in choices]
-                pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
+        left,right=st.columns([1,3])
+        with left:
+            egd=yn(pre,"EGD","EGD")
+        if egd=="SÍ":
+            with right:
+                with st.container(border=True):
+                    yn(pre,"TRASTORNO_MOTOR_EGD","Trastorno motor")
+                    radio(pre,"PORCENT_ESTOMAGO","Tamaño de la hernia",["<25%","25–50%","50–75%","75–100%"],{"1":"<25%","2":"25–50%","3":"50–75%","4":"75–100%"})
+        left,right=st.columns([1,3])
+        with left:
+            mano=yn(pre,"MANOMETRIA","Manometría")
+        if mano=="SÍ":
+            with right:
+                with st.container(border=True):
+                    yn(pre,"TRASTORNO_MOTOR_MANO","Trastorno motor en manometría")
+        left,right=st.columns([1,3])
+        with left:
+            ph=yn(pre,"PHMETRIA","pHmetría")
+        if ph=="SÍ":
+            with right:
+                with st.container(border=True):
+                    yn(pre,"RGE_PHMETRÍA","RGE en pHmetría")
+        left,right=st.columns([1,3])
+        with left:
+            tac=yn(pre,"TC_PREOPERATORIO","TAC")
+        if tac=="SÍ":
+            with right:
+                with st.container(border=True):
+                    if yn(pre,"OTROS_ORGANOS","Otros órganos")=="SÍ":
+                        choices=["COLON","DELGADO","PANCREAS","BAZO"]
+                        initial=[x.strip() for x in str(pre.get("ORGANOS_HERNIADOS","")).split(";") if x.strip() in choices]
+                        pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
     return p,pre
 
 def read_case(book,sheet,nhc):
