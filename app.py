@@ -38,6 +38,10 @@ h1,h2,h3,h4 {color:#173b53;}
 .st-key-patient_list [data-testid="stButton"] button {background:transparent;color:#173b53;border:0;border-radius:0;justify-content:flex-start;padding:0;min-height:28px;font-weight:400;}
 .st-key-patient_list [data-testid="stButton"] button:hover {background:#e8eef5;color:#166987;text-decoration:underline;}
 .st-key-patient_list [data-testid="stButton"] button p {color:inherit;}
+.st-key-patient_list {max-width:740px;margin-left:auto;margin-right:auto;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] {gap:8px;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] p {margin-bottom:0;}
+@media(max-width:640px){.st-key-patient_list [data-testid="stHorizontalBlock"] {gap:4px;}}
 </style>""",unsafe_allow_html=True)
 st.markdown('<div class="clinical-banner">REGISTRO HERNIAS DE HIATO - EGB - VIRGEN DEL ROCÍO</div>',unsafe_allow_html=True)
 st.warning("Entorno público de demostración. Solo datos ficticios. No introducir datos de pacientes reales.")
@@ -89,11 +93,11 @@ if st.session_state.page == "REGISTRO CLÍNICO":
                 st.session_state.selected_nhc = str(nhc)
                 navigate("FICHA")
             with st.container(border=True,key="patient_list"):
-                header = st.columns([3,3,1,1,1,1])
+                header = st.columns([1.5,1.7,1,1,1,1])
                 for col,label in zip(header,["NHC","FECHA IQ","PRE","IQ","POST","SEG"]):
                     col.markdown("**"+label+"**")
                 for _, row in visible.iterrows():
-                    c = st.columns([3,3,1,1,1,1],vertical_alignment="center")
+                    c = st.columns([1.5,1.7,1,1,1,1],vertical_alignment="center")
                     c[0].button(str(row["NHC"]),key="open_"+str(row["NHC"]),on_click=open_patient,args=(row["NHC"],),use_container_width=True)
                     c[1].write(row["FECHA IQ"])
                     for col,k in zip(c[2:],["PRE","IQ","POST","SEG"]):
