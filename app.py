@@ -67,6 +67,7 @@ with st.sidebar:
 if "page" not in st.session_state:
     st.session_state.page = "REGISTRO CLÍNICO"
 def navigate(page):
+    st.session_state.pop("case_snapshot",None)
     st.session_state.page = page
     if page == "REGISTRO CLÍNICO":
         st.session_state.table_version = st.session_state.get("table_version",0) + 1
@@ -196,11 +197,29 @@ def read_case(book,sheet,nhc):
         if row and str(row[0])==nhc: return i,headers,dict(zip(headers,row))
     return None,headers,{"NHC":nhc}
 
-def save_preop(nhc,p,pre):
+def load_case(nhc):
+    cached=st.session_state.get("case_snapshot")
+    if cached and cached[0]==nhc:
+        return cached[1]
+    book=connect()
+    sheets=("PACIENTES","PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO")
+    rows={name:read_case(book,name,nhc) for name in sheets}
+    st.session_state.case_snapshot=(nhc,rows)
+    return rows
+
+class CaseChanged(Exception):
+    pass
+
+def check_row(original,latest):
+    if original[1:]!=latest[1:] or (original[0] is None)!=(latest[0] is None):
+        raise CaseChanged
+
+def save_preop(nhc,p,pre,original=None):
     book=connect(write=True)
     requests=[]
     for sheet,values in [("PACIENTES",p),("PREOPERATORIO",pre)]:
         idx,headers,current=read_case(book,sheet,nhc)
+        if original is not None: check_row(original[sheet],(idx,headers,current))
         ws=book.worksheet(sheet)
         if idx is None:
             current.update(values)
@@ -211,15 +230,22 @@ def save_preop(nhc,p,pre):
                 if k!="NHC" and k in values and str(values[k])!=str(current.get(k,"")):
                     requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":idx-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(values[k])}}]}],"fields":"userEnteredValue"}})
     if requests: book.batch_update({"requests":requests})
+    st.session_state.pop("case_snapshot",None)
 
 if st.session_state.page == "FICHA":
     nhc_selected = st.session_state.get("selected_nhc","")
     try:
-        _,_,head=read_case(connect(),"PACIENTES",nhc_selected)
+        rows=load_case(nhc_selected)
+        _,_,head=rows["PACIENTES"]
         dt=pd.to_datetime(head.get("FECHAINTERVENCION",""),errors="coerce")
         date_label="" if pd.isna(dt) else "  ·  FECHA DE CIRUGÍA: "+dt.strftime("%d/%m/%Y")
-    except Exception:
-        date_label=""
+    except Exception as exc:
+        code=getattr(getattr(exc,"response",None),"status_code","")
+        st.error(f"No se pudo cargar la ficha ({type(exc).__name__} {code}). " +
+                 ("Espera un minuto antes de reintentar." if code==429 else "Vuelve a intentarlo."))
+        st.button("Reintentar")
+        st.button("Cerrar",on_click=navigate,args=("REGISTRO CLÍNICO",))
+        st.stop()
     st.subheader("Paciente " + nhc_selected + date_label)
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
     yesno = ["NO","SÍ"]
@@ -235,25 +261,20 @@ if st.session_state.page == "FICHA":
     numbers = "EDAD IMC DISTANCIA_EGD DISTANCIA_EDA PUNTOS_POSTERIORES PUNTOS_ANTERIORES ESTTOT ESTPOST SEGUIMIENTO_MESES TAMAÑO_RECIDIVA TAMAÑO_EGD1 TAMAÑO_EGD2".split()
     labels={"CIRUJANO":"Cirujano responsable","OPERADO_RESIDENTE":"Operado por residente","FECHAINTERVENCION":"Fecha de cirugía","TIPO_HERNIA":"Tipo de hernia de hiato","VOLVULO_GASTRICO":"Vólvulo gástrico","INDICACIÓN":"Indicación","MOTIVO_INDICACIÓN":"Otra indicación / motivo","TRASTORNO_MOTOR_EGD":"Trastorno motor en tránsito baritado","TRASTORNO_MOTOR_MANO":"Trastorno motor en manometría","RGE_PHMETRÍA":"RGE en pHmetría"}
     try:
-        book=connect()
         for tab,name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]),["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
             with tab:
                 if name=="PREOPERATORIO":
-                    _,_,p=read_case(book,"PACIENTES",nhc_selected)
-                    _,_,pre=read_case(book,"PREOPERATORIO",nhc_selected)
+                    _,_,p=rows["PACIENTES"]
+                    _,_,pre=rows["PREOPERATORIO"]
                     pnew,prenew=preop_fields(p,pre,"pre_"+nhc_selected+"_")
                     if st.button("Guardar preoperatorio",key="save_preop_new",use_container_width=True):
-                        save_preop(nhc_selected,pnew,prenew)
+                        save_preop(nhc_selected,pnew,prenew,rows)
                         st.session_state.saved_notice=True
                         st.rerun()
                     continue
                 edits=[]
                 for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
-                    ws=book.worksheet(sheet)
-                    matrix=ws.get_all_values()
-                    headers=matrix[0]
-                    matches=[(i,dict(zip(headers,row))) for i,row in enumerate(matrix[1:],2) if row and str(row[0])==nhc_selected]
-                    idx,old=matches[0] if matches else (None,{"NHC":nhc_selected})
+                    idx,headers,old=rows[sheet]
                     new=dict(old)
                     st.markdown("#### "+("Datos generales" if sheet=="PACIENTES" else sheet.capitalize()))
                     display_headers=list(headers)
@@ -301,11 +322,21 @@ if st.session_state.page == "FICHA":
                 if st.button("Guardar "+name.lower(),key="save_"+name,use_container_width=True):
                     writable=connect(write=True)
                     for sheet,idx,headers,new in edits:
+                        latest=read_case(writable,sheet,nhc_selected)
+                        check_row(rows[sheet],latest)
+                        idx=latest[0]
                         ws=writable.worksheet(sheet)
                         values=[new.get(k,"") for k in headers]
                         if idx is None: ws.append_row(values,value_input_option="RAW")
                         else: ws.update(range_name=f"A{idx}",values=[values],value_input_option="RAW")
+                        st.session_state.pop("case_snapshot",None)
                     st.success("Datos guardados.")
+    except CaseChanged:
+        st.warning("La ficha ha cambiado desde que la abriste. Revisa los cambios antes de cerrar y volver a abrir.")
+    except gspread.exceptions.APIError as exc:
+        code=getattr(exc.response,"status_code","")
+        st.error(f"No se pudo confirmar el guardado (Google Sheets {code}). " +
+                 ("Espera un minuto antes de reintentar." if code==429 else "Comprueba los datos antes de repetir el guardado."))
     except Exception as exc:
         st.error("No se pudo abrir o guardar la ficha: "+type(exc).__name__)
         import logging
