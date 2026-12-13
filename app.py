@@ -190,6 +190,56 @@ def preop_fields(p, pre, prefix):
                         pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
     return p,pre
 
+def operator_fields(old,prefix):
+    d=dict(old)
+    def pick(k,label,choices,mapping=None,dropdown=False):
+        raw=str(d.get(k,"") or "").strip()
+        norm=raw[:-2] if raw.endswith(".0") else raw
+        norm=(mapping or {}).get(norm,norm.upper())
+        index=choices.index(norm) if norm in choices else None
+        if dropdown: val=st.selectbox(label,choices,index=index,key=prefix+k)
+        else: val=st.radio(label,choices,index=index,horizontal=True,key=prefix+k)
+        if val is not None: d[k]=val
+        return val
+    def yn(k,label):
+        return pick(k,label,["SÍ","NO"],{"0":"NO","1":"SÍ","SI":"SÍ"})
+    with st.container(border=True):
+        st.markdown("#### Datos de la intervención")
+        pick("REDO","Cirugía de revisión",["SÍ","NO"],{"0":"NO","1":"SÍ","2":"SÍ","REDO":"SÍ","TRIDO":"SÍ"})
+        pick("CIRUJANO","Cirujano responsable",["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"],dropdown=True)
+        yn("OPERADO_RESIDENTE","Operado por residente")
+    with st.container(border=True):
+        st.markdown("#### Cierre del hiato")
+        pick("CIERRE_HIATO","Cierre de hiato",["PUNTOS SUELTOS","VLOC"])
+        a,b=st.columns(2)
+        for col,k,label in [(a,"PUNTOS_ANTERIORES","Puntos anteriores"),(b,"PUNTOS_POSTERIORES","Puntos posteriores")]:
+            raw=str(d.get(k,"") or "")
+            with col:
+                val=st.text_input(label,value=raw.removesuffix(".0"),key=prefix+k)
+                if val.isdigit(): d[k]=val
+                elif val: st.error("Introduce un número entero de puntos.")
+    with st.container(border=True):
+        st.markdown("#### Malla")
+        left,right=st.columns([1,3])
+        with left: mesh=yn("MALLA","Malla")
+        if mesh=="SÍ":
+            with right:
+                with st.container(border=True):
+                    pick("TIPO_MALLA","Tipo de malla",["BIOA","PHASIX","OMYRA"],{"1":"BIOA","2":"OMYRA","BIO-A":"BIOA"})
+                    pick("FORMA_MALLA","Forma de colocación",["U","C","C INVERTIDA"])
+                    yn("TISSUCOL","Tissucol")
+    with st.container(border=True):
+        st.markdown("#### Técnica antirreflujo")
+        left,right=st.columns([2,2])
+        with left: fund=pick("FUNDUPLICATURA","Funduplicatura",["NISSEN","TOUPET","DOR","NO"],{"0":"NO","1":"NISSEN","2":"TOUPET","3":"DOR"})
+        if fund=="NISSEN":
+            with right:
+                with st.container(border=True):
+                    yn("FIJACIÓN_VALVA","Fijación de valva")
+                    yn("FIJACION_ESOFAGO","Fijación de esófago")
+        yn("GASTROPEXIA","Gastropexia")
+    return d
+
 def read_case(book,sheet,nhc):
     matrix=book.worksheet(sheet).get_all_values()
     headers=matrix[0]
@@ -271,6 +321,23 @@ if st.session_state.page == "FICHA":
                         save_preop(nhc_selected,pnew,prenew,rows)
                         st.session_state.saved_notice=True
                         st.rerun()
+                    continue
+                if name=="OPERATORIO":
+                    idx,headers,old=read_case(book,name,nhc_selected)
+                    new=operator_fields(old,"op_"+nhc_selected+"_")
+                    if st.button("Guardar operatorio",key="save_op_new",use_container_width=True):
+                        writable=connect(write=True)
+                        ws=writable.worksheet(name)
+                        idx,headers,current=read_case(writable,name,nhc_selected)
+                        if idx is None:
+                            ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in headers],value_input_option="RAW")
+                        else:
+                            requests=[]
+                            for j,k in enumerate(headers):
+                                if k!="NHC" and k in new and str(new[k])!=str(old.get(k,"")):
+                                    requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":idx-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(new[k])}}]}],"fields":"userEnteredValue"}})
+                            if requests: writable.batch_update({"requests":requests})
+                        st.success("Datos guardados.")
                     continue
                 edits=[]
                 for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
