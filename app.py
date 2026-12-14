@@ -146,7 +146,11 @@ def preop_fields(p, pre, prefix):
         with d: radio(p,"ASA","ASA",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
     with st.container(border=True):
         st.markdown("#### Hernia e indicación quirúrgica")
-        radio(p,"TIPO_HERNIA","Tipo de hernia",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
+        left,right=st.columns([2,1])
+        with left:
+            radio(p,"TIPO_HERNIA","Tipo de hernia",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
+        with right:
+            yn(p,"VOLVULO_GASTRICO","Vólvulo gástrico")
         choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
         raw=str(pre.get("INDICACIÓN",""))
         initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
@@ -208,8 +212,12 @@ def operator_fields(old,prefix,patient):
         d["LUGAR_CIRUGIA"]=patient.get("LUGAR_CIRUGIA","")
         pick("LUGAR_CIRUGIA","Lugar de intervención",["GENERAL","MILITAR"],{"HOSPITAL GENERAL":"GENERAL","HOSPITAL MILITAR":"MILITAR"})
         pick("REDO","Cirugía de revisión",["SÍ","NO"],{"0":"NO","1":"SÍ","2":"SÍ","REDO":"SÍ","TRIDO":"SÍ"})
-        pick("CIRUJANO","Cirujano responsable",["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"],dropdown=True)
+        pick("CIRUJANO","Cirujano responsable",["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"])
         yn("OPERADO_RESIDENTE","Operado por residente")
+    with st.container(border=True):
+        st.markdown("#### Ingreso urgente")
+        d["INGRESO_URGENTE"]=patient.get("INGRESO_URGENTE","")
+        yn("INGRESO_URGENTE","Ingreso urgente previo a la cirugía")
     with st.container(border=True):
         st.markdown("#### Cierre del hiato")
         pick("CIERRE_HIATO","Cierre de hiato",["PUNTOS SUELTOS","VLOC"])
@@ -332,6 +340,7 @@ if st.session_state.page == "FICHA":
                     idx,headers,old=rows[name]
                     new=operator_fields(old,"op_"+nhc_selected+"_",rows["PACIENTES"][2])
                     place=new.pop("LUGAR_CIRUGIA","")
+                    urgent=new.pop("INGRESO_URGENTE","")
                     if st.button("Guardar operatorio",key="save_op_new",use_container_width=True):
                         writable=connect(write=True)
                         ws=writable.worksheet(name)
@@ -343,6 +352,8 @@ if st.session_state.page == "FICHA":
                             canonical="HOSPITAL "+place
                             if pc.get("LUGAR_CIRUGIA")!=canonical:
                                 writable.worksheet("PACIENTES").update_cell(pi,ph.index("LUGAR_CIRUGIA")+1,canonical)
+                        if urgent in ["SÍ","NO"] and pi is not None and pc.get("INGRESO_URGENTE")!=urgent:
+                            writable.worksheet("PACIENTES").update_cell(pi,ph.index("INGRESO_URGENTE")+1,urgent)
                         if idx is None:
                             ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in headers],value_input_option="RAW")
                         else:
