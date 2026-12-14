@@ -404,6 +404,59 @@ if st.session_state.page == "FICHA":
                         st.session_state.pop("case_snapshot",None)
                         st.success("Datos guardados.")
                     continue
+                if name=="SEGUIMIENTO":
+                    idx,headers,old=rows[name]
+                    symptoms=[("VOMITOS","Vómitos"),("DISFAGIA","Disfagia"),("RGE","RGE"),("REGURGITACION","Regurgitación"),("GAS_BLOATING","Gas bloating")]
+                    def follow_no(keys):
+                        for key in keys: st.session_state[key]="NO"
+                    for sub,m in zip(st.tabs(["6 MESES","12 MESES","24 MESES"]),[6,12,24]):
+                        with sub:
+                            suffix=f"_{m}M"
+                            prefix=f"seg_{nhc_selected}_{m}_"
+                            new=dict(old)
+                            def follow_yn(k,label):
+                                field=k+suffix
+                                raw=str(old.get(field,"") or "").strip().upper()
+                                norm={"0":"NO","1":"SÍ","SI":"SÍ"}.get(raw,raw)
+                                choices=["SÍ","NO"]
+                                val=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k)
+                                if val is not None: new[field]=val
+                                return val
+                            with st.container(border=True):
+                                st.markdown("#### Síntomas y complicaciones")
+                                st.button("TODO NO",key=prefix+"todo",on_click=follow_no,args=([prefix+k for k,_ in symptoms],))
+                                cols=st.columns(2)
+                                for j,(k,label) in enumerate(symptoms):
+                                    with cols[j%2]: follow_yn(k,label)
+                                new["OTRA_COMPLICACION"+suffix]=st.text_area("Otra complicación",value=str(old.get("OTRA_COMPLICACION"+suffix,"") or ""),key=prefix+"otra")
+                            with st.container(border=True):
+                                st.markdown("#### Pruebas complementarias")
+                                left,right=st.columns([1,3])
+                                with left: egd=follow_yn("EGD","EGD")
+                                if egd=="SÍ":
+                                    with right:
+                                        with st.container(border=True):
+                                            choices=["NORMAL","RECIDIVA","ESTENOSIS","GASTROPARESIA"]
+                                            raw=str(old.get("RESULTADO_EGD"+suffix,"") or "")
+                                            val=st.radio("Resultado EGD",choices,index=choices.index(raw) if raw in choices else None,horizontal=True,key=prefix+"resultado")
+                                            if val is not None: new["RESULTADO_EGD"+suffix]=val
+                            if st.button(f"Guardar seguimiento {m} meses",key=prefix+"save",use_container_width=True):
+                                writable=connect(write=True)
+                                ws=writable.worksheet(name)
+                                latest=read_case(writable,name,nhc_selected)
+                                check_row(rows[name],latest)
+                                ri,rh,current=latest
+                                if ri is None:
+                                    ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in rh],value_input_option="RAW")
+                                else:
+                                    requests=[]
+                                    for j,k in enumerate(rh):
+                                        if k.endswith(suffix) and k in new and str(new[k])!=str(old.get(k,"")):
+                                            requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":ri-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(new[k])}}]}],"fields":"userEnteredValue"}})
+                                    if requests: writable.batch_update({"requests":requests})
+                                st.session_state.pop("case_snapshot",None)
+                                st.success("Datos guardados.")
+                    continue
                 edits=[]
                 for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
                     idx,headers,old=rows[sheet]
