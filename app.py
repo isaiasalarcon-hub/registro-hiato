@@ -365,6 +365,45 @@ if st.session_state.page == "FICHA":
                         st.session_state.pop("case_snapshot",None)
                         st.success("Datos guardados.")
                     continue
+                if name=="POSTOPERATORIO":
+                    idx,headers,old=rows[name]
+                    new=dict(old)
+                    with st.container(border=True):
+                        st.markdown("#### Postoperatorio")
+                        raw=str(old.get("FECHAALTA","") or "")
+                        dt=pd.to_datetime(raw,errors="coerce",dayfirst="/" in raw)
+                        date=st.date_input("Fecha de alta",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key="post_date_"+nhc_selected)
+                        if date is not None: new["FECHAALTA"]=str(date)
+                        def post_yn(k,label):
+                            raw=str(old.get(k,"") or "").strip().upper().removesuffix(".0")
+                            norm={"0":"NO","1":"SÍ","SI":"SÍ"}.get(raw,raw)
+                            choices=["SÍ","NO"]
+                            val=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key="post_"+nhc_selected+"_"+k)
+                            if val is not None: new[k]=val
+                            return val
+                        left,right=st.columns([1,2])
+                        with left:
+                            comp=post_yn("COMPLICACION","Complicación")
+                        if comp=="SÍ":
+                            with right:
+                                with st.container(border=True):
+                                    post_yn("REINTERVENCION_MISMO_INGRESO","REIQ")
+                    if st.button("Guardar postoperatorio",key="save_post_new",use_container_width=True):
+                        writable=connect(write=True)
+                        ws=writable.worksheet(name)
+                        idx,headers,current=read_case(writable,name,nhc_selected)
+                        check_row(rows[name],(idx,headers,current))
+                        if idx is None:
+                            ws.append_row([nhc_selected if k=="NHC" else new.get(k,"") for k in headers],value_input_option="RAW")
+                        else:
+                            requests=[]
+                            for j,k in enumerate(headers):
+                                if k!="NHC" and k in new and str(new[k])!=str(old.get(k,"")):
+                                    requests.append({"updateCells":{"start":{"sheetId":ws.id,"rowIndex":idx-1,"columnIndex":j},"rows":[{"values":[{"userEnteredValue":{"stringValue":str(new[k])}}]}],"fields":"userEnteredValue"}})
+                            if requests: writable.batch_update({"requests":requests})
+                        st.session_state.pop("case_snapshot",None)
+                        st.success("Datos guardados.")
+                    continue
                 edits=[]
                 for sheet in (["PACIENTES",name] if name=="PREOPERATORIO" else [name]):
                     idx,headers,old=rows[sheet]
