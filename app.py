@@ -409,7 +409,7 @@ if st.session_state.page == "FICHA":
                     symptoms=[("VOMITOS","Vómitos"),("DISFAGIA","Disfagia"),("RGE","RGE"),("REGURGITACION","Regurgitación"),("GAS_BLOATING","Gas bloating")]
                     def follow_no(keys):
                         for key in keys: st.session_state[key]="NO"
-                    for sub,m in zip(st.tabs(["6 MESES","12 MESES","24 MESES"]),[6,12,24]):
+                    for sub,m in zip(st.tabs(["6 MESES","12 MESES","24 MESES","36 MESES","48 MESES","60 MESES"]),[6,12,24,36,48,60]):
                         with sub:
                             suffix=f"_{m}M"
                             prefix=f"seg_{nhc_selected}_{m}_"
@@ -440,6 +440,17 @@ if st.session_state.page == "FICHA":
                                             raw=str(old.get("RESULTADO_EGD"+suffix,"") or "")
                                             val=st.radio("Resultado EGD",choices,index=choices.index(raw) if raw in choices else None,horizontal=True,key=prefix+"resultado")
                                             if val is not None: new["RESULTADO_EGD"+suffix]=val
+                                left,right=st.columns([1,3])
+                                with left: eda=follow_yn("ENDOSCOPIA","Endoscopia")
+                                if eda=="SÍ":
+                                    with right:
+                                        with st.container(border=True):
+                                            new["RESULTADO_ENDOSCOPIA"+suffix]=st.text_area("Hallazgos endoscópicos",value=str(old.get("RESULTADO_ENDOSCOPIA"+suffix,"") or ""),key=prefix+"eda_text")
+                            with st.container(border=True):
+                                st.markdown("#### Recidiva")
+                                left,right=st.columns(2)
+                                with left: follow_yn("RECIDIVA_RADIOLOGICA","Recidiva radiológica")
+                                with right: follow_yn("RECIDIVA_CLINICA","Recidiva clínica")
                             if st.button(f"Guardar seguimiento {m} meses",key=prefix+"save",use_container_width=True):
                                 writable=connect(write=True)
                                 ws=writable.worksheet(name)
