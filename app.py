@@ -212,7 +212,7 @@ def operator_fields(old,prefix,patient):
         d["LUGAR_CIRUGIA"]=patient.get("LUGAR_CIRUGIA","")
         pick("LUGAR_CIRUGIA","Lugar de intervención",["GENERAL","MILITAR"],{"HOSPITAL GENERAL":"GENERAL","HOSPITAL MILITAR":"MILITAR"})
         pick("REDO","Cirugía de revisión",["SÍ","NO"],{"0":"NO","1":"SÍ","2":"SÍ","REDO":"SÍ","TRIDO":"SÍ"})
-        pick("CIRUJANO","Cirujano responsable",["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"])
+        pick("CIRUJANO","Cirujano responsable",["SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","MORALES","PEREZ-ANDRES","DE JESUS","BARRANCO","NEVADO","OTRO"])
         yn("OPERADO_RESIDENTE","Operado por residente")
     with st.container(border=True):
         st.markdown("#### Ingreso urgente")
@@ -317,7 +317,7 @@ if st.session_state.page == "FICHA":
     opts = {k:yesno for k in binary}
     opts.update({k:["NO","SÍ","NS"] for k in ["DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]})
     opts.update({k:["NO","SÍ","NO REALIZADA"] for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]})
-    opts.update({"TIPO_HERNIA":["I","II","III","IV"],"LUGAR_CIRUGIA":["HOSPITAL GENERAL","HOSPITAL MILITAR"],"SEXO":["HOMBRE","MUJER"],"ASA":["I","II","III","IV"],"FUNDUPLICATURA":["NO","NISSEN","TOUPET","DOR"],"ABORDAJE":["LAPAROSCÓPICO","ROBÓTICO","ABIERTO"],"TIPO_MALLA":["NO","BIO-A","OMYRA","OTRA","PHASIX"],"REDO":["NO","REDO","TRIDO"],"CIRUJANO":["MORALES","SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","OTRO"]})
+    opts.update({"TIPO_HERNIA":["I","II","III","IV"],"LUGAR_CIRUGIA":["HOSPITAL GENERAL","HOSPITAL MILITAR"],"SEXO":["HOMBRE","MUJER"],"ASA":["I","II","III","IV"],"FUNDUPLICATURA":["NO","NISSEN","TOUPET","DOR"],"ABORDAJE":["LAPAROSCÓPICO","ROBÓTICO","ABIERTO"],"TIPO_MALLA":["NO","BIO-A","OMYRA","OTRA","PHASIX"],"REDO":["NO","REDO","TRIDO"],"CIRUJANO":["SOCAS","LÓPEZ BERNAL","ALARCÓN","LOZANO","SENENT","DOMÍNGUEZ","MORALES","PEREZ-ANDRES","DE JESUS","BARRANCO","NEVADO","OTRO"]})
     maps = {k:{"0":"NO","1":"SÍ"} for k in binary}
     for k in ["DISFAGIA_PRE","PIROSIS_PRE","REGURGITACION_PRE"]: maps[k]={"0":"NO","1":"SÍ","2":"NS"}
     for k in ["TRASTORNO_MOTOR_MANO","TRASTORNO_MOTOR_EGD","RGE_PHMETRÍA"]: maps[k]={"0":"NO","1":"SÍ","2":"NO REALIZADA"}
