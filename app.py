@@ -32,16 +32,26 @@ h1,h2,h3,h4 {color:#173b53;}
 [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p {color:white;}
 [data-testid="stMetric"] {background:white;border:1px solid #d5e0e7;border-radius:8px;padding:10px 16px;}
 @media(max-width:640px){.clinical-banner{font-size:16px;padding:12px;}[data-testid="stMainBlockContainer"]{padding-left:12px;padding-right:12px;}[data-testid="stTabs"] [role="tab"]{padding:7px 9px;font-size:12px;}}
-.st-key-patient_list [data-testid="stVerticalBlock"] {gap:0;}
-.st-key-patient_list [data-testid="stHorizontalBlock"] {border-bottom:1px solid #e1e8ed;padding:3px 6px;min-height:34px;}
-.st-key-patient_list [data-testid="stHorizontalBlock"]:first-child {background:#e8eef5;}
-.st-key-patient_list [data-testid="stButton"] button {background:transparent;color:#173b53;border:0;border-radius:0;justify-content:flex-start;padding:0;min-height:28px;font-weight:400;}
-.st-key-patient_list [data-testid="stButton"] button:hover {background:#e8eef5;color:#166987;text-decoration:underline;}
-.st-key-patient_list [data-testid="stButton"] button p {color:inherit;}
-.st-key-patient_list {max-width:740px;margin-left:auto;margin-right:auto;}
-.st-key-patient_list [data-testid="stHorizontalBlock"] {gap:8px;}
-.st-key-patient_list [data-testid="stHorizontalBlock"] p {margin-bottom:0;}
-@media(max-width:640px){.st-key-patient_list [data-testid="stHorizontalBlock"] {gap:4px;}}
+.st-key-patient_list {max-width:740px;margin-inline:auto;gap:0!important;padding:0!important;background:white;overflow:hidden;}
+.st-key-patient_list [data-testid="stVerticalBlock"] {gap:0!important;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] {
+ display:grid!important;grid-template-columns:1.55fr 1.8fr .9fr .7fr 1fr .85fr;
+ gap:3px!important;align-items:center;padding:0 6px;min-height:42px;
+ border-bottom:1px solid #e1e8ed;background:white;
+}
+.st-key-patient_list [data-testid="stHorizontalBlock"]:has(strong) {background:#e8eef5;min-height:36px;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] > * {width:100%!important;min-width:0!important;max-width:100%!important;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] p {margin:0;line-height:1.35;text-align:center;white-space:nowrap;font-size:14px;}
+.st-key-patient_list [data-testid="stHorizontalBlock"] [data-testid="stMarkdownContainer"] {width:100%;text-align:center;}
+.st-key-patient_list [data-testid="stButton"] button {background:transparent;color:#086784;border:0;padding:0;min-height:41px;width:100%;}
+.st-key-patient_list [data-testid="stButton"] button p {color:inherit;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
+.st-key-patient_list [data-testid="stButton"] button:hover {background:#e8eef5;text-decoration:underline;}
+@media(max-width:640px){
+ .st-key-patient_list [data-testid="stHorizontalBlock"] {padding:0 2px;gap:1px!important;}
+ .st-key-patient_list [data-testid="stHorizontalBlock"] p {font-size:clamp(11px,3.2vw,14px);}
+ .st-key-patient_list [data-testid="stHorizontalBlock"] strong {font-size:clamp(10px,3vw,13px);}
+}
+
 
 [data-testid="stRadio"] [role="radiogroup"] label > div:first-child {display:none !important;}
 [data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {background:#d5e7ee;color:#173b53;border:1px solid #6798ab;box-shadow:none;}
