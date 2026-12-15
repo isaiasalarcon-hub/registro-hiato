@@ -1,5 +1,5 @@
 from pathlib import Path
-import io
+import io,base64,hashlib
 from PIL import Image,ImageOps,ImageDraw
 import streamlit as st
 from .motor import load,segment,synthetic,REV
@@ -33,6 +33,9 @@ def render(case):
         ImageDraw.Draw(preview).rectangle(box,outline='#ffb300',width=max(2,im.width//160))
         preview.thumbnail((410,310))
         st.image(preview)
+    key=(case,tuple(box),hashlib.sha256(im.tobytes()).hexdigest(),bool(file))
+    if st.session_state.get('_egd_segkey')!=key:
+        st.session_state.pop('_egd_seg',None)
     if run:
         try:
             with st.spinner('Calculando la máscara gástrica…'):
@@ -40,8 +43,13 @@ def render(case):
         except Exception as exc:
             st.error('No se pudo ejecutar MedSAM. Comprueba los pesos, la memoria y el recuadro.')
             return
+        st.session_state['_egd_segkey']=key
+        st.session_state['_egd_seg']=(mask,points)
+    if '_egd_seg' in st.session_state:
+        mask,points=st.session_state['_egd_seg']
         st.caption('Blanco · contorno simplificado de la región mayor de MedSAM. Amarillo · diafragma por contraste o manual. Revisa ambos.')
-        show(case if file else '',im,dict(points=points,box=box,revision=REV),synthetic_demo=file is None)
+        show(case if file else '',im,dict(points=points,box=box,revision=REV,original=base64.b64encode(file.getvalue()).decode() if file else None),synthetic_demo=file is None)
         raw=io.BytesIO()
         Image.fromarray(mask.astype('uint8')*255).save(raw,format='PNG')
         st.download_button('Descargar máscara original',raw.getvalue(),'mascara.png','image/png',on_click='ignore')
+

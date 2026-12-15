@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0}iframe{display:block;width:100%;height:690px;border:none}</style>
+<iframe title="PITS-IA" sandbox="allow-scripts allow-downloads allow-modals"></iframe>
+<script>
+const frame=document.querySelector('iframe')
+const send=(type,props)=>parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...props},'*')
+let active=null
+window.addEventListener('message',e=>{
+ if(e.source===parent&&e.data.type==='streamlit:render'){
+  const a=e.data.args
+  if(a.id!==active){active=a.id;frame.srcdoc=a.html}
+  if(a.ack)frame.contentWindow.postMessage({type:'ack',ack:a.ack},'*')
+  send('setFrameHeight',{height:690})
+ }
+ if(e.source===frame.contentWindow&&e.data.type==='archive'){
+  send('setComponentValue',{value:e.data.value,dataType:'json'})
+ }
+})
+send('componentReady',{apiVersion:1})
+</script>

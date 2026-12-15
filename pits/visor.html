@@ -9,6 +9,7 @@ dialog{border:none;border-radius:16px;width:min(94vw,440px);padding:20px;color:i
 @media(max-width:670px){body{padding:0}main{height:100dvh;border-radius:0;padding:7px;gap:5px;grid-template-rows:auto auto minmax(0,1fr) auto auto}header{flex-wrap:wrap}h1{font-size:17px}#method{font-size:12px}strong{font-size:21px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#g,#d{grid-column:span 2;max-width:none}button{padding:5px;font-size:13px}header input[type=file]{width:118px}input::file-selector-button{font-size:12px}footer,#guide{font-size:12px}footer{gap:5px}.word{display:none}#msg:not(:empty){top:175px}}
 @media(max-height:500px){main{min-height:320px}nav{display:flex}.word{display:none}button{min-height:33px;padding:4px}footer{display:none}}
 @media(max-width:670px){header{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px}h1{grid-area:1/1}strong{grid-area:2/1}#method{grid-area:1/2;text-align:right}header input[type=file]{grid-area:2/2;width:100%}header button{grid-area:1/1/2/3;justify-self:center;min-height:30px;padding:2px 9px}footer{gap:4px}input[type=range]{width:75px}}
+#register{margin:8px auto;max-height:calc(100dvh - 16px);overflow:auto}
 </style>
 <main>
 <header><h1>PITS <small>2D</small></h1><strong id=value>—</strong><span id=method></span><input id=file type=file aria-label="Abrir imagen"><button onclick="openPanel('settings')">Opciones</button></header>
@@ -32,12 +33,35 @@ dialog{border:none;border-radius:16px;width:min(94vw,440px);padding:20px;color:i
 <label id=reviewBox><input type=checkbox id=review> He revisado ambos trazos</label><div id=notice role=status></div>
 <input id=code placeholder="Código de estudio" maxlength=32>
 <input id=reader placeholder="Código de lector" maxlength=20>
-<button class=primary id=save>Registrar vista activa</button>
+<button class=primary id=save>Registrar en memoria</button>
 <p id=count>0 mediciones</p>
 <button id=csv>CSV</button> <button id=json>JSON con trazos</button> <button id=png>Vista PNG</button>
-<p><small>Descarga antes de cerrar o recargar. Los datos se mantienen solo en memoria.</small></p>
+<p><small><span id=hint>Solo en memoria. Exporta antes de salir.</span></small></p>
 </dialog><script src="propuesta.js"></script><script>
 const input=/*INPUT*/
+let originalBytes='',pending='',sourceModel=null
+function encodeBlob(blob){
+ return new Promise((ok,fail)=>{
+ const reader=new FileReader()
+ reader.onload=()=>ok(reader.result.split(',')[1])
+ reader.onerror=fail
+ reader.readAsDataURL(blob)
+ })
+}
+function baseline(){
+ if(!assisted||!initial||initial[0].length<3||initial[1].length<2)return null
+ const t=document.createElement('canvas');t.width=w;t.height=h
+ const b=t.getContext('2d')
+ b.beginPath();initial[0].forEach(([x,y])=>b.lineTo(x,y));b.closePath();b.fill()
+ const rgba=b.getImageData(0,0,w,h).data,m=new Uint8Array(w*h)
+ for(let i=0;i<m.length;i++)m[i]=rgba[4*i+3]>=128
+ return measure(m,w,h,initial[1])?.PITS_pct??null
+}
+window.addEventListener('message',e=>{
+ if(e.source!==parent||e.data?.type!=='ack'||e.data.ack.id!==pending)return
+ pending='';$('save').disabled=false
+ note(e.data.ack.ok?'Guardado y verificado en Drive.':'No se confirmó el guardado. Comprueba el historial y exporta una copia.')
+})
 let assisted=false,initial=null
 const $=id=>document.getElementById(id), c=$('c'),ctx=c.getContext('2d',{willReadFrequently:true})
 let source,w,h,lines,mode,external,results,records=[],serial=0
@@ -55,6 +79,11 @@ function openPanel(id){
 for(const id of ['manual','original','demo'])$(id).addEventListener('click',()=>$('settings').close())
 
 function reset(img,name){
+ originalBytes='';sourceModel=null
+ const live=input.cloud&&name!=='Sintética'
+ $('code').readOnly=!!live
+ $('save').textContent=live?'Guardar en Drive':'Registrar en memoria'
+ $('hint').textContent=live?'Cada guardado crea una versión nueva con la imagen y los trazos.':'Solo en memoria. Exporta antes de salir.'
  source=img;w=c.width=img.width;h=c.height=img.height;serial++
  assisted=false;initial=null;past=[];future=[];drag=null;lines=[[],[]];mode=0;external=null;$('view').selectedIndex=0;$('code').value=''
  if(input.case && name!=='Sintética')$('code').value=input.case
@@ -84,7 +113,7 @@ document.addEventListener('paste',e=>{
  const f=e.clipboardData?.files?.[0]
  if(f&&f.type.startsWith('image/')){e.preventDefault();openImage(f,false)}
 })
-async function openImage(f,isMask){if(input.image&&!isMask)return note('Carga otra imagen desde el panel superior.')
+async function openImage(f,isMask){if((input.image||input.restored)&&!isMask)return note('Carga otra imagen desde el panel superior.')
  const token=++serial
  note('Abriendo imagen…')
  try{
@@ -105,7 +134,8 @@ async function openImage(f,isMask){if(input.image&&!isMask)return note('Carga ot
  if(token!==serial)return
  if(img.width*img.height>8000000||Math.max(img.width,img.height)>8000)throw Error('Máximo 8 megapíxeles y 8000 px por lado.')
  if(!isMask){
- reset(img,'Cargada')
+ const raw=input.cloud?await encodeBlob(f):'';if(token!==serial)return
+ reset(img,'Cargada');originalBytes=raw
  if($('automatic').checked){
   try{
    const prediction=proponer(img)
@@ -193,7 +223,7 @@ function render(){
  $('value').textContent=fmt(results[0])
  $('proposal').hidden=!assisted
  $('reviewBox').hidden=!assisted
- $('method').textContent=idx?'Externa':assisted?(input.image?'MedSAM · exp.':'Experimental'):$('info').textContent.startsWith('Sintética')?'Ejemplo':'Manual'
+ $('method').textContent=idx?'Externa':assisted?(sourceModel?'MedSAM · exp.':'Experimental'):$('info').textContent.startsWith('Sintética')?'Ejemplo':'Manual'
  const tag=JSON.stringify([lines,idx,serial])
  if(tag!==$('review').dataset.tag){$('review').checked=false;$('review').dataset.tag=tag}
  $('review').disabled=!results[idx]
@@ -328,11 +358,18 @@ $('save').onclick=()=>{
  if(!r)return note('Vista incompleta. Revisa la máscara y el alcance del diafragma.')
  if(assisted&&!$('review').checked)return note('Revisa los dos trazos y marca la casilla de revisión antes de registrar.')
  if(![estudio,lector].every(t=>/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(t)))return note('Usa códigos alfanuméricos sin espacios, empezando por letra o número.')
- const data={estudio,lector,fecha_utc:new Date().toISOString(),origen:$('info').textContent.split(' ')[0],metodo:i?'experimental_externa':assisted?'asistida_experimental':'manual',diafragma:assisted&&initial[1].length?'asistido_revisado':'manual',asistencia:assisted?(input.image?'MedSAM_experimental':'contraste_v07'):'ninguna',ancho:w,alto:h,...r}
+ const data={estudio,lector,fecha_utc:new Date().toISOString(),origen:$('info').textContent.split(' ')[0],metodo:i?'experimental_externa':assisted?'asistida_experimental':'manual',diafragma:assisted&&initial[1].length?'asistido_revisado':'manual',asistencia:assisted?(sourceModel?'MedSAM_experimental':'contraste_v07'):'ninguna',ancho:w,alto:h,...r}
  let runs=[]
  if(i)for(let k=0;k<external.length;k++)if(external[k]){let start=k;while(external[k+1])k++;runs.push([start,k-start+1])}
- records.push({data,medsam:input.image&&assisted?{box:input.box,revision:input.revision}:null,propuesta:assisted?initial:null,contorno:i?null:structuredClone(lines[0]),limite:structuredClone(lines[1]),mask_rle:i?runs:null})
- $('count').textContent=records.length+' registros · '+estudio+' · '+data.metodo+' · '+r.PITS_pct+' %';note('Registrado en memoria. Descarga el CSV o JSON.')
+ records.push({data,medsam:assisted?sourceModel:null,propuesta:assisted?initial:null,contorno:i?null:structuredClone(lines[0]),limite:structuredClone(lines[1]),mask_rle:i?runs:null})
+ $('count').textContent=records.length+' registros · '+estudio+' · '+data.metodo+' · '+r.PITS_pct+' %';if(input.cloud && originalBytes){
+  const payload=JSON.stringify({record:records.at(-1),original:originalBytes,overlay:c.toDataURL('image/png').split(',')[1],baseline:baseline(),alpha:$('alpha').value,gastric:lines[0]})
+  if(payload.length>24000000)return note('La imagen y la vista superan el límite. Exporta una copia local y usa una imagen menor.')
+  pending=crypto.randomUUID();$('save').disabled=true;note('Guardando en Drive…')
+  parent.postMessage({type:'archive',value:{id:pending,payload}},'*')
+  const id=pending
+  setTimeout(()=>{if(pending===id){$('save').disabled=false;note('Sin confirmación. Consulta el historial antes de repetir.')}},60000)
+ }else note('Solo en memoria. Descarga el CSV o JSON.')
 }
 function download(ext,blob){
  const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='PITS-'+Date.now()+'.'+ext;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
@@ -340,12 +377,30 @@ function download(ext,blob){
 $('csv').onclick=()=>records.length?download('csv',new Blob([[Object.keys(records[0].data),...records.map(r=>Object.values(r.data))].map(row=>row.join(',')).join('\r\n')],{type:'text/csv'})):note('Registra primero una medición.')
 $('json').onclick=()=>records.length?download('json',new Blob([JSON.stringify(records)],{type:'application/json'})):note('Registra primero una medición.')
 $('png').onclick=()=>c.toBlob(blob=>download(($('view').selectedIndex?'experimental':assisted?'asistida':'manual')+'.png',blob))
-if(input.image){
+if(input.restored){
+ $('file').style.display=$('automatic').parentElement.style.display=$('demo').style.display='none'
+ const doc=input.restored,rec=doc.record
+ const image=new Image()
+ image.onload=()=>{
+ reset(image,rec.data.origen);originalBytes=doc.original;sourceModel=rec.medsam
+ $('reader').value=rec.data.lector;$('alpha').value=doc.alpha
+ initial=rec.propuesta;assisted=rec.data.metodo==='asistida_experimental'
+ lines=[rec.contorno||doc.gastric,rec.limite]
+ if(rec.mask_rle){
+  external=new Uint8Array(w*h)
+  for(const [k,n] of rec.mask_rle)external.fill(1,k,k+n)
+  $('view').selectedIndex=1;mode=1
+ }
+ render();note('Versión recuperada. Puedes corregirla y guardar otra lectura.')
+ }
+ image.onerror=()=>note('No se pudo reconstruir la imagen.')
+ image.src='data:image/'+(doc.original.startsWith('/9j')?'jpeg':doc.original.startsWith('UklG')?'webp':'png')+';base64,'+doc.original
+}else if(input.image){
  $('file').removeAttribute('required')
  $('file').style.display=$('automatic').parentElement.style.display=$('demo').style.display='none'
  const image=new Image()
  image.onload=()=>{
-  reset(image,input.synthetic_demo?'Sintética':'MedSAM')
+  reset(image,input.synthetic_demo?'Sintética':'MedSAM');originalBytes=input.original||input.image;sourceModel={box:input.box,revision:input.revision}
   let line=[]
   try{line=proponer(image)[1]}catch{}
   lines=[input.points,line];initial=structuredClone(lines);assisted=true
