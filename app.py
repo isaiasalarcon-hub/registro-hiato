@@ -65,7 +65,7 @@ with st.sidebar:
     st.caption("Modo de prueba sin contraseña. Solo casos ficticios DEMO.")
 
 if "page" not in st.session_state:
-    st.session_state.page = "REGISTRO CLÍNICO"
+    st.session_state.page = "PITS-AI" if st.query_params.get("modulo") == "pits" else "REGISTRO CLÍNICO"
 def navigate(page):
     st.session_state.pop("case_snapshot",None)
     st.session_state.page = page
