@@ -77,8 +77,13 @@ if st.session_state.pop("scroll_top", False):
     components.html("""<script>try { const d=window.parent.document; const e=d.querySelector('[data-testid="stMain"]') || d.querySelector('[data-testid="stAppViewContainer"]'); if(e) e.scrollTo(0,0); window.parent.scrollTo(0,0); } catch(e) {}</script>""", height=0)
 if st.session_state.pop("saved_notice", False):
     st.success("Caso guardado permanentemente.")
+def open_pits(case=""):
+    st.session_state.pits_case = case if re.fullmatch(r"DEMO-[0-9]{1,12}",case) else ""
+    navigate("PITS-AI")
+
 if st.session_state.page == "REGISTRO CLÍNICO":
-    a,b = st.columns(2)
+    a,b,lab = st.columns(3)
+    lab.button("PITS-AI", on_click=open_pits, use_container_width=True)
     a.button("＋ Nuevo paciente", on_click=navigate, args=("PREOPERATORIO",), use_container_width=True)
     b.button("Actualizar", use_container_width=True)
     try:
@@ -311,6 +316,7 @@ if st.session_state.page == "FICHA":
         st.button("Cerrar",on_click=navigate,args=("REGISTRO CLÍNICO",))
         st.stop()
     st.subheader("Paciente " + nhc_selected + date_label)
+    st.button("PITS-AI",on_click=open_pits,args=(nhc_selected,))
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
     yesno = ["NO","SÍ"]
     binary = "OPERADO_RESIDENTE VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
@@ -556,4 +562,9 @@ if st.session_state.page == "PREOPERATORIO":
             st.rerun()
 
 if st.session_state.page == "PITS-AI":
-    st.info("Módulo de segmentación pendiente de desarrollo.")
+    case = st.session_state.get("pits_case","")
+    st.button("Volver a la ficha" if case else "Volver al registro", on_click=navigate,
+              args=("FICHA" if case else "REGISTRO CLÍNICO",))
+    from pits.panel import render
+    render(case)
+

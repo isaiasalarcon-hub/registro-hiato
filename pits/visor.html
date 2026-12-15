@@ -1,0 +1,357 @@
+<!doctype html><html lang="es"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PITS · EGD</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;background:#eef3f6;color:#183346;font:15px system-ui;max-width:1060px;padding:8px}main{background:white;border-radius:16px;padding:10px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:7px;height:calc(100dvh - 16px);min-height:500px}
+header,nav,footer,.row{display:flex;align-items:center;gap:7px}header,.row{justify-content:space-between}h1{font-size:20px;margin:0}small,#method{color:#516779;font-size:13px}strong{font-size:25px;color:#09685f;font-variant-numeric:tabular-nums}button,input,select{font:inherit;max-width:100%;border:1px solid #cbd9df;border-radius:8px;background:white;color:inherit;padding:9px;min-height:42px;cursor:pointer}button.active,.primary,input::file-selector-button{background:#105967;color:white;border-color:#105967}button:disabled{opacity:.42;cursor:default}button:hover:enabled{border-color:teal}input[type=checkbox]{min-height:0;accent-color:teal}input[type=file]{padding:0;border:0;width:145px;font-size:0}input::file-selector-button{font:14px system-ui;border:none;border-radius:8px;cursor:pointer;width:100%;height:42px}
+nav{justify-content:center}#g,#d{flex:1;max-width:205px}canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:none;background:#0a1823;border-radius:10px;cursor:crosshair}
+footer{justify-content:center;flex-wrap:wrap;font-size:13px}footer label{display:flex;align-items:center;gap:6px}input[type=range]{padding:0;min-height:26px;width:98px;accent-color:#105967}#guide{text-align:center;color:#455d70;font-size:14px}
+dialog{border:none;border-radius:16px;width:min(94vw,440px);padding:20px;color:inherit;max-height:92dvh}dialog::backdrop{background:#091f32a6}dialog input:not([type=checkbox]){width:100%;margin:5px 0}dialog button{margin:4px 0}dialog p{line-height:1.45}dialog label,summary{display:block;padding:10px 0;cursor:pointer}summary{font-weight:bold}details{margin-top:12px;border-top:1px solid #ccd9db}#msg,#notice{color:#854405}#msg:not(:empty){position:absolute;top:125px;left:50%;transform:translateX(-50%);background:#fff3d4;padding:10px;border-radius:8px;width:min(90%,420px);pointer-events:none}
+@media(max-width:670px){body{padding:0}main{height:100dvh;border-radius:0;padding:7px;gap:5px;grid-template-rows:auto auto minmax(0,1fr) auto auto}header{flex-wrap:wrap}h1{font-size:17px}#method{font-size:12px}strong{font-size:21px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#g,#d{grid-column:span 2;max-width:none}button{padding:5px;font-size:13px}header input[type=file]{width:118px}input::file-selector-button{font-size:12px}footer,#guide{font-size:12px}footer{gap:5px}.word{display:none}#msg:not(:empty){top:175px}}
+@media(max-height:500px){main{min-height:320px}nav{display:flex}.word{display:none}button{min-height:33px;padding:4px}footer{display:none}}
+@media(max-width:670px){header{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px}h1{grid-area:1/1}strong{grid-area:2/1}#method{grid-area:1/2;text-align:right}header input[type=file]{grid-area:2/2;width:100%}header button{grid-area:1/1/2/3;justify-self:center;min-height:30px;padding:2px 9px}footer{gap:4px}input[type=range]{width:75px}}
+</style>
+<main>
+<header><h1>PITS <small>2D</small></h1><strong id=value>—</strong><span id=method></span><input id=file type=file aria-label="Abrir imagen"><button onclick="openPanel('settings')">Opciones</button></header>
+<nav><button id=g>Estómago</button><button id=d>Diafragma</button><button id=undo aria-label="Deshacer">↶ Deshacer</button><button id=redo aria-label="Rehacer">↷ Rehacer</button><button id=clear>Vaciar<span class=word> trazo</span></button><button class=primary onclick="openPanel('register')">Guardar</button></nav>
+<canvas id=c></canvas>
+<footer><b style="color:#b93751">● Tórax</b><b style="color:#007876">● Abdomen</b><b style="color:#916400">━ Diafragma</b><label>Opacidad <input type=range id=alpha min=0 max=90 value=48></label></footer>
+<div id=guide></div>
+</main><div role=status id=msg></div>
+<dialog id=settings><div class=row><b>Opciones · v0.9</b><button onclick="this.closest('dialog').close()">Cerrar</button></div>
+<p id=info></p><small id=areas></small>
+<label><input id=automatic type=checkbox checked> Proponer trazos al abrir una imagen</label>
+<div id=proposal hidden><button id=original>Restaurar propuesta</button> <button id=manual>Empezar a mano</button></div>
+<button id=demo>Restablecer ejemplo</button>
+<details><summary>Cómo medir el PITS</summary><p>Selecciona Estómago y marca al menos tres puntos alrededor del contorno. Selecciona Diafragma y marca dos puntos o más. Arrastra para corregir. La línea discontinua prolonga la pendiente de los extremos.</p><p>El PITS 2D es el porcentaje de área gástrica por encima de esa línea. La propuesta experimental utiliza el contraste y puede incluir otras estructuras.</p><p>PNG, JPG o WebP. Puedes arrastrar o pegar una imagen. Solo pruebas sintéticas o públicas sin identificadores. Sin validación clínica.</p></details>
+<details id=advanced><summary style="cursor:pointer">Comparar con una máscara externa</summary><p id=exp>Experimental · MedSAM externo<br><small>Importa una máscara gástrica binaria blanca sobre negro del mismo tamaño. Usa el diafragma de la vista actual.</small><br>
+<b>Importar máscara PNG</b><input type=file id=mask aria-label="Elegir máscara PNG">
+<button id=remove>Quitar</button><br><span id=ai></span></p>
+<select id=view><option>Ver trazos</option><option>Ver experimental</option></select><p id=compare></p></details>
+<div id=optsmsg></div></dialog>
+<dialog id=register><div class=row><b>Guardar y exportar</b><button onclick="this.closest('dialog').close()">Cerrar</button></div>
+<label id=reviewBox><input type=checkbox id=review> He revisado ambos trazos</label><div id=notice role=status></div>
+<input id=code placeholder="Código de estudio" maxlength=32>
+<input id=reader placeholder="Código de lector" maxlength=20>
+<button class=primary id=save>Registrar vista activa</button>
+<p id=count>0 mediciones</p>
+<button id=csv>CSV</button> <button id=json>JSON con trazos</button> <button id=png>Vista PNG</button>
+<p><small>Descarga antes de cerrar o recargar. Los datos se mantienen solo en memoria.</small></p>
+</dialog><script src="propuesta.js"></script><script>
+const input=/*INPUT*/
+let assisted=false,initial=null
+const $=id=>document.getElementById(id), c=$('c'),ctx=c.getContext('2d',{willReadFrequently:true})
+let source,w,h,lines,mode,external,results,records=[],serial=0
+let timer
+function note(t){
+ clearTimeout(timer)
+ const target=$('register').open?'notice':$('settings').open?'optsmsg':'msg'
+ $(target).textContent=t
+ if(target==='msg')timer=setTimeout(()=>$('msg').textContent='',4000)
+}
+function openPanel(id){
+ hide();$('notice').textContent=$('optsmsg').textContent=$('msg').textContent=''
+ $(id).showModal()
+}
+for(const id of ['manual','original','demo'])$(id).addEventListener('click',()=>$('settings').close())
+
+function reset(img,name){
+ source=img;w=c.width=img.width;h=c.height=img.height;serial++
+ assisted=false;initial=null;past=[];future=[];drag=null;lines=[[],[]];mode=0;external=null;$('view').selectedIndex=0;$('code').value=''
+ if(input.case && name!=='Sintética')$('code').value=input.case
+ $('info').textContent=name+' · '+w+' × '+h;note('');render()
+}
+function demo(){
+ const base=document.createElement('canvas');base.width=600;base.height=520
+ const b=base.getContext('2d');b.fillStyle='#182531';b.fillRect(0,0,600,520)
+ b.strokeStyle='#62707a';b.lineWidth=4;b.beginPath();b.moveTo(0,210);b.quadraticCurveTo(290,270,600,210);b.stroke()
+ b.fillStyle='#bec6ca';b.fillRect(265,0,25,115)
+ b.fill(new Path2D('M265 100 C95 60 120 227 215 240 C115 460 340 522 472 342 L420 296 Q310 388 302 253 C417 155 350 77 265 100Z'))
+ reset(base,'Sintética')
+ lines=[[[149,151],[176,113],[220,96],[288,99],[342,129],[348,186],[302,253],[321,321],[363,333],[420,296],[472,342],[386,420],[300,452],[222,421],[186,346],[215,240],[161,202]],[[20,214],[300,240],[580,214]]];$('code').value='DEMO';$('reader').value='R1';render()
+}
+function load(input,isMask){
+ const f=input.files[0]
+ input.value=''
+ if(f)openImage(f,isMask)
+}
+document.addEventListener('dragover',e=>e.preventDefault())
+document.addEventListener('drop',e=>{
+ e.preventDefault()
+ const f=e.dataTransfer.files[0]
+ if(f)openImage(f,false)
+})
+document.addEventListener('paste',e=>{
+ const f=e.clipboardData?.files?.[0]
+ if(f&&f.type.startsWith('image/')){e.preventDefault();openImage(f,false)}
+})
+async function openImage(f,isMask){if(input.image&&!isMask)return note('Carga otra imagen desde el panel superior.')
+ const token=++serial
+ note('Abriendo imagen…')
+ try{
+ if(f.size>15000000)throw Error('El archivo supera 15 MB.')
+ const bytes=new Uint8Array(await f.slice(0,12).arrayBuffer())
+ const png=bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71
+ const jpg=bytes[0]===255&&bytes[1]===216
+ const webp=String.fromCharCode(...bytes.slice(8))==='WEBP'
+ if(!png&&(isMask||!(jpg||webp)))throw Error(isMask?'Elige una máscara PNG.':'Elige una imagen PNG, JPG o WebP.')
+ let img
+ try{img=await createImageBitmap(f)}
+ catch{
+ const url=URL.createObjectURL(f)
+ try{img=new Image();img.src=url;await img.decode()}
+ catch{throw Error('No se pudo leer la imagen. Prueba con otro PNG o JPG.')}
+ finally{URL.revokeObjectURL(url)}
+ }
+ if(token!==serial)return
+ if(img.width*img.height>8000000||Math.max(img.width,img.height)>8000)throw Error('Máximo 8 megapíxeles y 8000 px por lado.')
+ if(!isMask){
+ reset(img,'Cargada')
+ if($('automatic').checked){
+  try{
+   const prediction=proponer(img)
+   if(prediction.some(a=>a.length)){
+    initial=structuredClone(prediction);lines=prediction;assisted=true
+    select(lines[0].length&&!lines[1].length?1:0)
+   }else note('Sin bordes claros. Dibuja el estómago y el diafragma a mano.')
+  }catch{note('No se pudo estimar el contorno. Puedes dibujarlo a mano.')}
+ }
+ return
+}
+ if(img.width!==w||img.height!==h)throw Error('Las dimensiones no coinciden.')
+ const tmp=document.createElement('canvas');tmp.width=w;tmp.height=h
+ const t=tmp.getContext('2d');t.drawImage(img,0,0)
+ const p=t.getImageData(0,0,w,h).data,m=new Uint8Array(w*h)
+ for(let i=0;i<m.length;i++){
+ const j=4*i,v=p[j]
+ if((v!==0&&v!==255)||p[j+1]!==v||p[j+2]!==v||p[j+3]!==255)throw Error('Se requiere máscara binaria opaca 0/255.')
+ m[i]=v/255}
+ if(!m.includes(1))throw Error('Máscara vacía.')
+ external=m;mode=1;$('view').selectedIndex=1;note('');render()
+ }catch(e){if(token===serial)note('Carga rechazada. '+e.message)}
+}
+function measure(m,W,H,D){
+ let total=0,thorax=0,k=1,left=W,right=-1
+ if(!m||D.length<2)return null
+ for(let x=0;x<W;x++){
+ while(k<D.length-1&&x>D[k][0])k++
+ const [a,b]=D[k-1],[u,v]=D[k],limit=b+(x-a)*(v-b)/(u-a)
+ for(let i=x;i<m.length;i+=W)if(m[i]){
+ if(x<left)left=x;if(x>right)right=x
+ total++;if(Math.floor(i/W)<limit){thorax++;m[i]=2}
+ }}
+ return total?{extension_izq_px:Math.max(0,D[0][0]-left),extension_der_px:Math.max(0,right-D.at(-1)[0]),total_px:total,torax_px:thorax,abdomen_px:total-thorax,PITS_pct:+(100*thorax/total).toFixed(2)}:null
+}
+function path(points,closed){
+ ctx.beginPath();points.forEach(([x,y])=>ctx.lineTo(x,y));if(closed)ctx.closePath()
+}
+function render(){
+ $('undo').disabled=!past.length
+ $('redo').disabled=!future.length
+ let [G,D]=lines,idx=$('view').selectedIndex
+ ctx.clearRect(0,0,w,h);path(G,true);ctx.fillStyle='white';ctx.fill()
+ const rgba=ctx.getImageData(0,0,w,h).data
+ let manual=new Uint8Array(w*h)
+ for(let i=0;i<manual.length;i++)manual[i]=rgba[4*i+3]>=128
+ let masks=[manual,external?.slice()]
+ results=masks.map(m=>measure(m,w,h,D))
+ ctx.clearRect(0,0,w,h);ctx.drawImage(source,0,0)
+ $('compare').textContent=''
+ if(results[0]&&results[1]){
+   let overlap=0
+   for(let j=0;j<manual.length;j++)if(manual[j]&&external[j])overlap++
+   const dice=2*overlap/(results[0].total_px+results[1].total_px)
+   const diff=results[1].PITS_pct-results[0].PITS_pct
+   $('compare').textContent='Coincidencia de contornos (Dice) '+(100*dice).toFixed(1)+' % · Diferencia experimental − manual '+diff.toFixed(2)+' puntos porcentuales.'
+ }
+ const r=results[idx],pixels=ctx.getImageData(0,0,w,h),p=pixels.data,a=$('alpha').value/100
+ if(masks[idx])for(let i=0;i<w*h;i++){
+ const v=masks[idx][i];if(!v)continue
+ const rgb=!r?[145,150,240]:v===2?[255,67,93]:[0,225,199]
+ for(let j=0;j<3;j++)p[4*i+j]=p[4*i+j]*(1-a)+rgb[j]*a
+ p[4*i+3]=255}
+ ctx.putImageData(pixels,0,0)
+ lines.forEach((pts,i)=>{
+ if(idx&&!i)return
+ ctx.lineWidth=Math.max(1,w/350);ctx.strokeStyle=ctx.fillStyle=i?'#ffd24a':'#ffffff'
+ path(pts,!i);ctx.stroke()
+ if(i&&results[idx]){
+  const r=results[idx]
+  ctx.save()
+  const unit=Math.max(2,w/140)
+  ctx.setLineDash([unit,unit*.7])
+  for(const [a,b,dx] of [[pts[0],pts[1],-r.extension_izq_px],[pts.at(-1),pts.at(-2),r.extension_der_px]]){
+   if(!dx)continue
+   path([a,[a[0]+dx,a[1]+dx*(b[1]-a[1])/(b[0]-a[0])]],false)
+   ctx.stroke()
+  }
+  ctx.restore()
+ }
+ for(const [x,y] of pts){ctx.beginPath();ctx.arc(x,y,Math.max(ctx.lineWidth*2.2,5*w/600),0,7);ctx.fill()}
+ })
+ $('g').className=mode?'':'active';$('d').className=mode?'active':''
+ const fmt=q=>q?q.PITS_pct.toFixed(2)+' %':'—'
+ $('value').textContent=fmt(results[0])
+ $('proposal').hidden=!assisted
+ $('reviewBox').hidden=!assisted
+ $('method').textContent=idx?'Externa':assisted?(input.image?'MedSAM · exp.':'Experimental'):$('info').textContent.startsWith('Sintética')?'Ejemplo':'Manual'
+ const tag=JSON.stringify([lines,idx,serial])
+ if(tag!==$('review').dataset.tag){$('review').checked=false;$('review').dataset.tag=tag}
+ $('review').disabled=!results[idx]
+ const active=results[idx]
+ $('value').textContent=fmt(active)
+ $('guide').textContent=active?(active.extension_izq_px||active.extension_der_px?'Línea discontinua · Revisa la prolongación automática.':assisted?'Revisa ambos trazos. Arrastra los puntos para corregir.':'Arrastra para mover un punto o toca para añadirlo.'):idx?'Importa una máscara en Opciones y marca el diafragma.':G.length<3?'Estómago · Marca al menos tres puntos.':D.length<2?'Diafragma · '+(D.length?'Añade un segundo punto.':'Marca dos puntos.'):'Revisa el contorno del estómago.'
+ $('areas').textContent=active?active.torax_px+' / '+active.total_px+' px² (tórax / total)':'Medición incompleta'
+ $('ai').textContent=external?fmt(results[1])+(results[1]?' · '+results[1].torax_px+' / '+results[1].total_px+' px²':' · Revisa el diafragma'):'Sin máscara'
+}
+function select(i){mode=i;if(!i)$('view').selectedIndex=0;note('');render()}
+$('g').onclick=()=>select(0);$('d').onclick=()=>select(1)
+$('original').onclick=()=>{remember();lines=structuredClone(initial);select(0)}
+$('manual').onclick=()=>{remember();assisted=false;lines=[[],[]];select(0)}
+function snapshot(){return {assisted,lines:structuredClone(lines),mode}}
+function remember(state=snapshot()){
+ past.push(state)
+ if(past.length>100)past.shift()
+ future=[]
+}
+function restore(from,to){
+ if(drag||!from.length)return
+ const prev=from.pop()
+ to.push({lines,assisted,mode:prev.mode});assisted=prev.assisted
+ lines=prev.lines
+ hide()
+ select(prev.mode)
+}
+$('undo').onclick=()=>restore(past,future)
+$('redo').onclick=()=>restore(future,past)
+document.addEventListener('keydown',e=>{
+ if(document.querySelector('dialog[open]'))return
+ if(!(e.ctrlKey||e.metaKey)||e.target.closest('input,textarea,select,[contenteditable]'))return
+ const key=e.key.toLowerCase()
+ if(key==='z'||key==='y'){
+ e.preventDefault()
+ $(key==='y'||e.shiftKey?'redo':'undo').click()
+ }
+})
+$('clear').onclick=()=>{if(lines[mode].length){remember();lines[mode]=[];select(mode)}}
+$('demo').onclick=demo;$('file').onchange=e=>load(e.target,false);$('mask').onchange=e=>load(e.target,true)
+$('remove').onclick=()=>{external=null;select(0)}
+$('alpha').oninput=render;$('view').onchange=()=>{mode=$('view').selectedIndex;note('');render()}
+function coords(e){
+ const b=c.getBoundingClientRect(),s=Math.min(b.width/w,b.height/h)
+ const x=Math.round((e.clientX-b.left-b.width/2)/s+w/2),y=Math.round((e.clientY-b.top-b.height/2)/s+h/2)
+ return [x,y,s]
+}
+let drag=null,skip=false
+$('advanced').ontoggle=()=>{if(!$('advanced').open)select(0)}
+function hit(e){
+ let target=null
+ const [x,y,s]=coords(e)
+ let best=13/s
+ lines.forEach((pts,i)=>{
+ if(!i&&$('view').selectedIndex)return
+ pts.forEach(([u,v],j)=>{
+ const dist=Math.hypot(u-x,v-y)
+ if(dist<best){best=dist;target=[i,j]}
+ })})
+ return target
+}
+let past=[],future=[],start
+function position(x,y){
+ const pts=lines[mode],n=pts.length
+ if(mode){const k=pts.findIndex(p=>p[0]>x);return k<0?n:k}
+ if(n<3)return n
+ const d=pts.map(([u,v])=>Math.hypot(u-x,v-y))
+ let best=Infinity,index=n
+ for(let j=0;j<n;j++){
+   const cost=d[j]+d[(j+1)%n]
+   if(cost<best){best=cost;index=j+1}
+ }
+ return index
+}
+const rings=[0,1].map(()=>{
+ const r=document.createElement('span')
+ r.style.cssText='position:fixed;pointer-events:none;z-index:10;border-radius:50%;border:3px solid #61ff8b;box-shadow:0 0 0 1px #163426;width:21px;height:21px;transform:translate(-50%,-50%);display:none'
+ document.body.append(r);return r
+})
+function hide(){rings.forEach(r=>r.style.display='none')}
+c.onpointerleave=hide
+window.addEventListener('scroll',hide,true)
+window.addEventListener('resize',hide)
+function cursor(e){
+ const [x,y]=coords(e)
+ const blocked=x<0||x>w||y<0||y>h||(mode&&lines[1].some(p=>p[0]===x))
+ hide()
+ c.style.cursor=drag?'grabbing':hit(e)?'grab':blocked?'not-allowed':'crosshair'
+ if(c.style.cursor!=='crosshair')return
+ const pts=lines[mode],k=position(x,y),n=pts.length
+ const pair=mode?[pts[k-1],pts[k]]:[pts[k-1],pts[k%n]]
+ const b=c.getBoundingClientRect(),s=Math.min(b.width/w,b.height/h)
+ pair.forEach((p,i)=>{
+ if(!p)return
+ const r=rings[i].style
+ r.left=b.left+b.width/2+(p[0]-w/2)*s+'px'
+ r.top=b.top+b.height/2+(p[1]-h/2)*s+'px'
+ r.display='block'
+ })
+}
+c.onpointerenter=cursor
+c.onpointerdown=e=>{
+ skip=false
+ drag=hit(e)
+ cursor(e)
+ if(drag){skip=true;c.setPointerCapture(e.pointerId);select(drag[0]);start=snapshot()}
+}
+c.onpointermove=e=>{
+ if(!drag)return cursor(e)
+ const [i,j]=drag,pts=lines[i]
+ let [x,y]=coords(e)
+ let lo=i&&j?pts[j-1][0]+1:0,hi=i&&j<pts.length-1?pts[j+1][0]-1:w
+ pts[j]=[Math.min(hi,Math.max(lo,x)),Math.max(0,Math.min(h,y))]
+ render()
+}
+c.onpointerup=c.onpointercancel=e=>{
+ if(drag){
+ if(JSON.stringify(start.lines)!==JSON.stringify(lines))remember(start)
+ drag=null;render()
+ }
+ cursor(e)
+}
+c.onclick=e=>{
+ if(skip){skip=false;return}
+ const [x,y]=coords(e)
+ if(x<0||x>w||y<0||y>h)return
+ if(mode&&lines[1].some(p=>p[0]===x))return note('Ya hay un punto en esa vertical. Desplázate un poco a un lado.')
+ const k=position(x,y);remember();lines[mode].splice(k,0,[x,y]);note('');render();cursor(e)
+}
+$('save').onclick=()=>{
+ const i=$('view').selectedIndex,r=results[i],estudio=$('code').value,lector=$('reader').value
+ if(!r)return note('Vista incompleta. Revisa la máscara y el alcance del diafragma.')
+ if(assisted&&!$('review').checked)return note('Revisa los dos trazos y marca la casilla de revisión antes de registrar.')
+ if(![estudio,lector].every(t=>/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(t)))return note('Usa códigos alfanuméricos sin espacios, empezando por letra o número.')
+ const data={estudio,lector,fecha_utc:new Date().toISOString(),origen:$('info').textContent.split(' ')[0],metodo:i?'experimental_externa':assisted?'asistida_experimental':'manual',diafragma:assisted&&initial[1].length?'asistido_revisado':'manual',asistencia:assisted?(input.image?'MedSAM_experimental':'contraste_v07'):'ninguna',ancho:w,alto:h,...r}
+ let runs=[]
+ if(i)for(let k=0;k<external.length;k++)if(external[k]){let start=k;while(external[k+1])k++;runs.push([start,k-start+1])}
+ records.push({data,medsam:input.image&&assisted?{box:input.box,revision:input.revision}:null,propuesta:assisted?initial:null,contorno:i?null:structuredClone(lines[0]),limite:structuredClone(lines[1]),mask_rle:i?runs:null})
+ $('count').textContent=records.length+' registros · '+estudio+' · '+data.metodo+' · '+r.PITS_pct+' %';note('Registrado en memoria. Descarga el CSV o JSON.')
+}
+function download(ext,blob){
+ const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='PITS-'+Date.now()+'.'+ext;link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+}
+$('csv').onclick=()=>records.length?download('csv',new Blob([[Object.keys(records[0].data),...records.map(r=>Object.values(r.data))].map(row=>row.join(',')).join('\r\n')],{type:'text/csv'})):note('Registra primero una medición.')
+$('json').onclick=()=>records.length?download('json',new Blob([JSON.stringify(records)],{type:'application/json'})):note('Registra primero una medición.')
+$('png').onclick=()=>c.toBlob(blob=>download(($('view').selectedIndex?'experimental':assisted?'asistida':'manual')+'.png',blob))
+if(input.image){
+ $('file').removeAttribute('required')
+ $('file').style.display=$('automatic').parentElement.style.display=$('demo').style.display='none'
+ const image=new Image()
+ image.onload=()=>{
+  reset(image,input.synthetic_demo?'Sintética':'MedSAM')
+  let line=[]
+  try{line=proponer(image)[1]}catch{}
+  lines=[input.points,line];initial=structuredClone(lines);assisted=true
+  if(input.synthetic_demo)$('code').value='DEMO'
+  select(line.length?0:1)
+ }
+ image.src='data:image/png;base64,'+input.image
+}else demo()
+</script>
