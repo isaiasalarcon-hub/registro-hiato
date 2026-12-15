@@ -25,9 +25,10 @@ def show(case="", im=None, model=None, synthetic_demo=False):
         components.html(html,height=690,scrolling=True)
 
 def render(case=""):
-    st.subheader("PITS-AI"+(" · "+case if case else ""))
-    st.caption("Solo pruebas ficticias. Exporta antes de cambiar de pestaña o salir. No se escribe en la ficha ni en Google Sheets.")
-    choice=st.radio("Modo",["Visor","Ejemplo MedSAM","MedSAM en vivo"],horizontal=True)
+    if not case:
+        st.subheader("PITS-IA")
+    st.caption("Solo pruebas ficticias. Exporta antes de cambiar de modo o cerrar la ficha. No se escribe en la ficha ni en Google Sheets.")
+    choice=st.radio("Modo",["Visor","Ejemplo MedSAM","MedSAM en vivo"],horizontal=True, key="pits_mode_"+case)
     if choice=="Visor":
         st.caption("Trazo manual o sugerencia por contraste. Abre una imagen para comenzar.")
         show(case)

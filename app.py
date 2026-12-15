@@ -87,13 +87,8 @@ if st.session_state.pop("scroll_top", False):
     components.html("""<script>try { const d=window.parent.document; const e=d.querySelector('[data-testid="stMain"]') || d.querySelector('[data-testid="stAppViewContainer"]'); if(e) e.scrollTo(0,0); window.parent.scrollTo(0,0); } catch(e) {}</script>""", height=0)
 if st.session_state.pop("saved_notice", False):
     st.success("Caso guardado permanentemente.")
-def open_pits(case=""):
-    st.session_state.pits_case = case if re.fullmatch(r"DEMO-[0-9]{1,12}",case) else ""
-    navigate("PITS-AI")
-
 if st.session_state.page == "REGISTRO CLÍNICO":
-    a,b,lab = st.columns(3)
-    lab.button("PITS-AI", on_click=open_pits, use_container_width=True)
+    a,b = st.columns(2)
     a.button("＋ Nuevo paciente", on_click=navigate, args=("PREOPERATORIO",), use_container_width=True)
     b.button("Actualizar", use_container_width=True)
     try:
@@ -326,7 +321,6 @@ if st.session_state.page == "FICHA":
         st.button("Cerrar",on_click=navigate,args=("REGISTRO CLÍNICO",))
         st.stop()
     st.subheader("Paciente " + nhc_selected + date_label)
-    st.button("PITS-AI",on_click=open_pits,args=(nhc_selected,))
     st.button("Cerrar", on_click=navigate, args=("REGISTRO CLÍNICO",))
     yesno = ["NO","SÍ"]
     binary = "OPERADO_RESIDENTE VOLVULO_GASTRICO INGRESO_URGENTE MALLA TISSUCOL VLOK_PILARES FIJACIÓN_VALVA GASTROPEXIA CONVERSION REINTERVENCION_MISMO_INGRESO REINGRESONOPROG UCI REINGRESOUCI EXITUS REINTERVENCIÓN RECIDIVA_CLÍNICA NECESIDAD_IBP_POST RECIDIVA_RX EGD__POST1 RECIDIVA_EGD1 EGD_POST2 RECIDIVA_EGDPOST2 PHMETRIA_POST COMPLICACIÓN_MALLA TC_PREOPERATORIO".split()
@@ -341,8 +335,16 @@ if st.session_state.page == "FICHA":
     numbers = "EDAD IMC DISTANCIA_EGD DISTANCIA_EDA PUNTOS_POSTERIORES PUNTOS_ANTERIORES ESTTOT ESTPOST SEGUIMIENTO_MESES TAMAÑO_RECIDIVA TAMAÑO_EGD1 TAMAÑO_EGD2".split()
     labels={"CIRUJANO":"Cirujano responsable","OPERADO_RESIDENTE":"Operado por residente","FECHAINTERVENCION":"Fecha de cirugía","TIPO_HERNIA":"Tipo de hernia de hiato","VOLVULO_GASTRICO":"Vólvulo gástrico","INDICACIÓN":"Indicación","MOTIVO_INDICACIÓN":"Otra indicación / motivo","TRASTORNO_MOTOR_EGD":"Trastorno motor en tránsito baritado","TRASTORNO_MOTOR_MANO":"Trastorno motor en manometría","RGE_PHMETRÍA":"RGE en pHmetría"}
     try:
-        for tab,name in zip(st.tabs(["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]),["PREOPERATORIO","OPERATORIO","POSTOPERATORIO","SEGUIMIENTO"]):
+        sections = ["PREOPERATORIO", "PITS-IA", "OPERATORIO", "POSTOPERATORIO", "SEGUIMIENTO"]
+        for tab, name in zip(st.tabs(sections), sections):
             with tab:
+                if name == "PITS-IA":
+                    try:
+                        from pits.panel import render
+                        render(nhc_selected)
+                    except Exception:
+                        st.warning("No se pudo abrir PITS-IA. Las demás pestañas siguen disponibles.")
+                    continue
                 if name=="PREOPERATORIO":
                     _,_,p=rows["PACIENTES"]
                     _,_,pre=rows["PREOPERATORIO"]
@@ -572,9 +574,7 @@ if st.session_state.page == "PREOPERATORIO":
             st.rerun()
 
 if st.session_state.page == "PITS-AI":
-    case = st.session_state.get("pits_case","")
-    st.button("Volver a la ficha" if case else "Volver al registro", on_click=navigate,
-              args=("FICHA" if case else "REGISTRO CLÍNICO",))
+    st.button("Volver al registro", on_click=navigate, args=("REGISTRO CLÍNICO",))
     from pits.panel import render
-    render(case)
+    render()
 
