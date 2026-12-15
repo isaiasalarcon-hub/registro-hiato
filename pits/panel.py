@@ -77,7 +77,26 @@ def render(case=""):
         st.caption("Solo pruebas ficticias. Sin Drive, las lecturas quedan en memoria hasta salir.")
     choice=st.radio("Modo",options,horizontal=True,key="pits_mode_"+case+str(ws is not None))
     if choice=="Visor":
-        show(case)
+        if ws is None:
+            show(case)
+        else:
+            code=archivo.identifier(case)
+            try:
+                saved=archivo.history(ws,code)
+                if saved:
+                    n,row=saved[0]
+                    doc=archivo.read(ws,code,n,row[0])
+                else:
+                    doc=None
+            except Exception:
+                st.error("No se pudo recuperar la última lectura guardada. Reintenta antes de crear otra.")
+                st.button("Reintentar lectura",key="retry_pits_"+code)
+                return
+            if doc is not None:
+                st.caption("Última lectura guardada · "+str(row[3])[:16].replace("T"," ")+" UTC")
+                show(case,restored=doc,version=row[0])
+            else:
+                show(case)
     elif choice=="Historial":
         archive_view(ws,case)
     elif choice=="Ejemplo MedSAM":
