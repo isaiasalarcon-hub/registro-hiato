@@ -68,10 +68,6 @@ def render(case=""):
     options=["Visor","Ejemplo MedSAM","MedSAM en vivo"]
     if ws is not None:
         options.insert(1,"Historial")
-        def logout():
-            for k in list(st.session_state):
-                if k.startswith('_egd_'):del st.session_state[k]
-        st.button("Desconectar Drive",on_click=logout)
         st.caption("Drive conectado · Solo casos ficticios. Guarda antes de cambiar de modo. Cada lectura genera una versión.")
     else:
         st.caption("Solo pruebas ficticias. Sin Drive, las lecturas quedan en memoria hasta salir.")
