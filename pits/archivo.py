@@ -9,36 +9,23 @@ import streamlit as st
 LIMIT=24_000_000
 BLOCK=40000
 
-def connect(password):
+def connect():
     creds=Credentials.from_service_account_info(dict(st.secrets["gcp_service_account"]),
         scopes=["https://www.googleapis.com/auth/spreadsheets"])
     client=gspread.authorize(creds)
     config=client.open_by_key(st.secrets["spreadsheet_id"]).worksheet("PITS_DRIVE")
-    key,book=[row[0] for row in config.get("B2:B3")]
-    if len(key)<20 or not hmac.compare_digest(key.encode(),password.strip().encode()):
-        raise PermissionError()
+    book=config.acell("B3").value
     return client.open_by_key(book).worksheet("MEDICIONES")
 
 def access(case):
     if not case:return None
     state=st.session_state
-    if state.get('_egd_until',0)<time.time():
-        state.pop('_egd_ws',None)
     if '_egd_ws' not in state:
-        with st.expander("🔒 Conectar Google Drive · antes de cargar la imagen"):
-            with st.form('unlock_egd',clear_on_submit=True):
-                key=st.text_input('Clave privada de PITS_DRIVE · B2',type='password')
-                go=st.form_submit_button('Conectar')
-            if go:
-                try:
-                    state['_egd_ws']=connect(key)
-                    state['_egd_until']=time.time()+1800
-                    st.rerun()
-                except PermissionError:
-                    st.error('Clave incorrecta.')
-                except Exception:
-                    st.error('No se pudo acceder al archivo privado. Comprueba los permisos y la configuración.')
-        return None
+        try:
+            state['_egd_ws']=connect()
+        except Exception:
+            st.error("No se pudo conectar a Drive. Comprueba los permisos y la configuración.")
+            return None
     return state['_egd_ws']
 
 def identifier(case):
