@@ -1,12 +1,12 @@
 <!doctype html><html lang="es"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PITS · EGD</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;background:#eef3f6;color:#183346;font:15px system-ui;max-width:1060px;padding:8px}main{background:white;border-radius:16px;padding:10px;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:7px;height:calc(100dvh - 16px);min-height:500px}
+*{box-sizing:border-box}body{margin:0 auto;background:#eef3f6;color:#183346;font:15px system-ui;max-width:1060px;padding:8px}main{background:white;border-radius:16px;padding:10px;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto;gap:7px;height:calc(100dvh - 16px);min-height:500px}
 header,nav,footer,.row{display:flex;align-items:center;gap:7px}header,.row{justify-content:space-between}h1{font-size:20px;margin:0}small,#method{color:#516779;font-size:13px}strong{font-size:25px;color:#09685f;font-variant-numeric:tabular-nums}button,input,select{font:inherit;max-width:100%;border:1px solid #cbd9df;border-radius:8px;background:white;color:inherit;padding:9px;min-height:42px;cursor:pointer}button.active,.primary,input::file-selector-button{background:#105967;color:white;border-color:#105967}button:disabled{opacity:.42;cursor:default}button:hover:enabled{border-color:teal}input[type=checkbox]{min-height:0;accent-color:teal}input[type=file]{padding:0;border:0;width:145px;font-size:0}input::file-selector-button{font:14px system-ui;border:none;border-radius:8px;cursor:pointer;width:100%;height:42px}
 nav{justify-content:center}#g,#d{flex:1;max-width:205px}canvas{display:block;width:100%;height:100%;object-fit:contain;touch-action:none;background:#0a1823;border-radius:10px;cursor:crosshair}
 footer{justify-content:center;flex-wrap:wrap;font-size:13px}footer label{display:flex;align-items:center;gap:6px}input[type=range]{padding:0;min-height:26px;width:98px;accent-color:#105967}#guide{text-align:center;color:#455d70;font-size:14px}
 dialog{border:none;border-radius:16px;width:min(94vw,440px);padding:20px;color:inherit;max-height:92dvh}dialog::backdrop{background:#091f32a6}dialog input:not([type=checkbox]){width:100%;margin:5px 0}dialog button{margin:4px 0}dialog p{line-height:1.45}dialog label,summary{display:block;padding:10px 0;cursor:pointer}summary{font-weight:bold}details{margin-top:12px;border-top:1px solid #ccd9db}#msg,#notice{color:#854405}#msg:not(:empty){position:absolute;top:125px;left:50%;transform:translateX(-50%);background:#fff3d4;padding:10px;border-radius:8px;width:min(90%,420px);pointer-events:none}
-@media(max-width:670px){body{padding:0}main{height:100dvh;border-radius:0;padding:7px;gap:5px;grid-template-rows:auto auto minmax(0,1fr) auto auto}header{flex-wrap:wrap}h1{font-size:17px}#method{font-size:12px}strong{font-size:21px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#g,#d{grid-column:span 2;max-width:none}button{padding:5px;font-size:13px}header input[type=file]{width:118px}input::file-selector-button{font-size:12px}footer,#guide{font-size:12px}footer{gap:5px}.word{display:none}#msg:not(:empty){top:175px}}
+@media(max-width:670px){body{padding:0}main{height:100dvh;border-radius:0;padding:7px;gap:5px;grid-template-rows:auto auto auto minmax(0,1fr) auto auto}header{flex-wrap:wrap}h1{font-size:17px}#method{font-size:12px}strong{font-size:21px}nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}#g,#d{grid-column:span 2;max-width:none}button{padding:5px;font-size:13px}header input[type=file]{width:118px}input::file-selector-button{font-size:12px}footer,#guide{font-size:12px}footer{gap:5px}.word{display:none}#msg:not(:empty){top:175px}}
 @media(max-height:500px){main{min-height:320px}nav{display:flex}.word{display:none}button{min-height:33px;padding:4px}footer{display:none}}
 @media(max-width:670px){header{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px}h1{grid-area:1/1}strong{grid-area:2/1}#method{grid-area:1/2;text-align:right}header input[type=file]{grid-area:2/2;width:100%}header button{grid-area:1/1/2/3;justify-self:center;min-height:30px;padding:2px 9px}footer{gap:4px}input[type=range]{width:75px}}
 #register{margin:8px auto;max-height:calc(100dvh - 16px);overflow:auto}
@@ -14,7 +14,7 @@ dialog{border:none;border-radius:16px;width:min(94vw,440px);padding:20px;color:i
 <main>
 <header><h1>PITS <small>2D</small></h1><strong id=value>—</strong><span id=method></span><input id=file type=file aria-label="Abrir imagen"><button onclick="openPanel('settings')">Opciones</button></header>
 <nav><button id=g>Estómago</button><button id=d>Diafragma</button><button id=undo aria-label="Deshacer">↶ Deshacer</button><button id=redo aria-label="Rehacer">↷ Rehacer</button><button id=clear>Vaciar<span class=word> trazo</span></button><button class=primary onclick="openPanel('register')">Guardar</button></nav>
-<canvas id=c></canvas>
+<div class=row><button id=addLayer>+ Superposición</button><select id=layer aria-label="Región superpuesta"></select><span id=adjusted></span></div><canvas id=c></canvas>
 <footer><b style="color:#b93751">● Tórax</b><b style="color:#007876">● Abdomen</b><b style="color:#916400">━ Diafragma</b><label>Opacidad <input type=range id=alpha min=0 max=90 value=48></label></footer>
 <div id=guide></div>
 </main><div role=status id=msg></div>
@@ -64,7 +64,7 @@ window.addEventListener('message',e=>{
 })
 let assisted=false,initial=null
 const $=id=>document.getElementById(id), c=$('c'),ctx=c.getContext('2d',{willReadFrequently:true})
-let source,w,h,lines,mode,external,results,records=[],serial=0
+let adjusted=null;let source,w,h,lines,mode,external,results,records=[],serial=0
 let timer
 function note(t){
  clearTimeout(timer)
@@ -202,9 +202,9 @@ function render(){
  ctx.putImageData(pixels,0,0)
  lines.forEach((pts,i)=>{
  if(idx&&!i)return
- ctx.lineWidth=Math.max(1,w/350);ctx.strokeStyle=ctx.fillStyle=i?'#ffd24a':'#ffffff'
- path(pts,!i);ctx.stroke()
- if(i&&results[idx]){
+ ctx.lineWidth=Math.max(1,w/350);ctx.strokeStyle=ctx.fillStyle=i===1?'#ffd24a':i>=2?'#b798ff':'#ffffff'
+ path(pts,i!==1);if(i>=2){ctx.save();ctx.globalAlpha=.30;ctx.fill();ctx.restore()}ctx.stroke()
+ if(i===1&&results[idx]){
   const r=results[idx]
   ctx.save()
   const unit=Math.max(2,w/140)
@@ -218,7 +218,24 @@ function render(){
  }
  for(const [x,y] of pts){ctx.beginPath();ctx.arc(x,y,Math.max(ctx.lineWidth*2.2,5*w/600),0,7);ctx.fill()}
  })
- $('g').className=mode?'':'active';$('d').className=mode?'active':''
+ adjusted=null
+ if(results[0]&&lines.length>2){
+ let total=results[0].total_px,thorax=results[0].torax_px,valid=0
+ const t=document.createElement('canvas');t.width=w;t.height=h;const b=t.getContext('2d')
+ for(const pts of lines.slice(2)){
+ if(pts.length<3)continue
+ b.clearRect(0,0,w,h);b.beginPath();pts.forEach(([x,y])=>b.lineTo(x,y));b.closePath();b.fill()
+ const rgba=b.getImageData(0,0,w,h).data,m=new Uint8Array(w*h)
+ for(let j=0;j<m.length;j++)m[j]=rgba[4*j+3]>=128
+ const q=measure(m,w,h,D);if(q){total+=q.total_px;thorax+=q.torax_px;valid++}
+ }
+ if(valid)adjusted={PITS_ajustado_pct:+(100*thorax/total).toFixed(2),total_ajustado_px:total,torax_ajustado_px:thorax,regiones_superpuestas:valid}
+ }
+ $('adjusted').textContent=adjusted?'Ajustado: '+adjusted.PITS_ajustado_pct.toFixed(2)+' %':''
+ $('layer').replaceChildren(new Option('Superposiciones',''))
+ lines.slice(2).forEach((_,j)=>$('layer').add(new Option('Región '+(j+1),String(j+2))))
+ $('layer').value=mode>=2?String(mode):''
+ $('g').className=mode===0?'active':'';$('d').className=mode===1?'active':''
  const fmt=q=>q?q.PITS_pct.toFixed(2)+' %':'—'
  $('value').textContent=fmt(results[0])
  $('proposal').hidden=!assisted
@@ -233,8 +250,8 @@ function render(){
  $('areas').textContent=active?active.torax_px+' / '+active.total_px+' px² (tórax / total)':'Medición incompleta'
  $('ai').textContent=external?fmt(results[1])+(results[1]?' · '+results[1].torax_px+' / '+results[1].total_px+' px²':' · Revisa el diafragma'):'Sin máscara'
 }
-function select(i){mode=i;if(!i)$('view').selectedIndex=0;note('');render()}
-$('g').onclick=()=>select(0);$('d').onclick=()=>select(1)
+function select(i){mode=i;if(i!==1)$('view').selectedIndex=0;note('');render()}
+$('g').onclick=()=>select(0);$('d').onclick=()=>select(1);$('addLayer').onclick=()=>{remember();lines.push([]);select(lines.length-1)};$('layer').onchange=()=>{if($('layer').value)select(Number($('layer').value))}
 $('original').onclick=()=>{remember();lines=structuredClone(initial);select(0)}
 $('manual').onclick=()=>{remember();assisted=false;lines=[[],[]];select(0)}
 function snapshot(){return {assisted,lines:structuredClone(lines),mode}}
@@ -246,7 +263,7 @@ function remember(state=snapshot()){
 function restore(from,to){
  if(drag||!from.length)return
  const prev=from.pop()
- to.push({lines,assisted,mode:prev.mode});assisted=prev.assisted
+ to.push({lines,assisted,mode});assisted=prev.assisted
  lines=prev.lines
  hide()
  select(prev.mode)
@@ -278,7 +295,7 @@ function hit(e){
  const [x,y,s]=coords(e)
  let best=13/s
  lines.forEach((pts,i)=>{
- if(!i&&$('view').selectedIndex)return
+ if(i!==mode)return
  pts.forEach(([u,v],j)=>{
  const dist=Math.hypot(u-x,v-y)
  if(dist<best){best=dist;target=[i,j]}
@@ -288,7 +305,7 @@ function hit(e){
 let past=[],future=[],start
 function position(x,y){
  const pts=lines[mode],n=pts.length
- if(mode){const k=pts.findIndex(p=>p[0]>x);return k<0?n:k}
+ if(mode===1){const k=pts.findIndex(p=>p[0]>x);return k<0?n:k}
  if(n<3)return n
  const d=pts.map(([u,v])=>Math.hypot(u-x,v-y))
  let best=Infinity,index=n
@@ -309,12 +326,12 @@ window.addEventListener('scroll',hide,true)
 window.addEventListener('resize',hide)
 function cursor(e){
  const [x,y]=coords(e)
- const blocked=x<0||x>w||y<0||y>h||(mode&&lines[1].some(p=>p[0]===x))
+ const blocked=x<0||x>w||y<0||y>h||(mode===1&&lines[1].some(p=>p[0]===x))
  hide()
  c.style.cursor=drag?'grabbing':hit(e)?'grab':blocked?'not-allowed':'crosshair'
  if(c.style.cursor!=='crosshair')return
  const pts=lines[mode],k=position(x,y),n=pts.length
- const pair=mode?[pts[k-1],pts[k]]:[pts[k-1],pts[k%n]]
+ const pair=mode===1?[pts[k-1],pts[k]]:[pts[k-1],pts[k%n]]
  const b=c.getBoundingClientRect(),s=Math.min(b.width/w,b.height/h)
  pair.forEach((p,i)=>{
  if(!p)return
@@ -335,7 +352,7 @@ c.onpointermove=e=>{
  if(!drag)return cursor(e)
  const [i,j]=drag,pts=lines[i]
  let [x,y]=coords(e)
- let lo=i&&j?pts[j-1][0]+1:0,hi=i&&j<pts.length-1?pts[j+1][0]-1:w
+ let lo=i===1&&j?pts[j-1][0]+1:0,hi=i===1&&j<pts.length-1?pts[j+1][0]-1:w
  pts[j]=[Math.min(hi,Math.max(lo,x)),Math.max(0,Math.min(h,y))]
  render()
 }
@@ -350,7 +367,7 @@ c.onclick=e=>{
  if(skip){skip=false;return}
  const [x,y]=coords(e)
  if(x<0||x>w||y<0||y>h)return
- if(mode&&lines[1].some(p=>p[0]===x))return note('Ya hay un punto en esa vertical. Desplázate un poco a un lado.')
+ if(mode===1&&lines[1].some(p=>p[0]===x))return note('Ya hay un punto en esa vertical. Desplázate un poco a un lado.')
  const k=position(x,y);remember();lines[mode].splice(k,0,[x,y]);note('');render();cursor(e)
 }
 $('save').onclick=()=>{
@@ -358,10 +375,11 @@ $('save').onclick=()=>{
  if(!r)return note('Vista incompleta. Revisa la máscara y el alcance del diafragma.')
  if(assisted&&!$('review').checked)return note('Revisa los dos trazos y marca la casilla de revisión antes de registrar.')
  if(![estudio,lector].every(t=>/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(t)))return note('Usa códigos alfanuméricos sin espacios, empezando por letra o número.')
- const data={estudio,lector,fecha_utc:new Date().toISOString(),origen:$('info').textContent.split(' ')[0],metodo:i?'experimental_externa':assisted?'asistida_experimental':'manual',diafragma:assisted&&initial[1].length?'asistido_revisado':'manual',asistencia:assisted?(sourceModel?'MedSAM_experimental':'contraste_v07'):'ninguna',ancho:w,alto:h,...r}
+ if(lines.slice(2).some(p=>p.length>0&&p.length<3))return note('Completa o vacía cada superposición antes de guardar.');
+ const data={estudio,lector,fecha_utc:new Date().toISOString(),origen:$('info').textContent.split(' ')[0],metodo:i?'experimental_externa':assisted?'asistida_experimental':'manual',diafragma:assisted&&initial[1].length?'asistido_revisado':'manual',asistencia:assisted?(sourceModel?'MedSAM_experimental':'contraste_v07'):'ninguna',ancho:w,alto:h,...r,...(i?{}:adjusted||{})}
  let runs=[]
  if(i)for(let k=0;k<external.length;k++)if(external[k]){let start=k;while(external[k+1])k++;runs.push([start,k-start+1])}
- records.push({data,medsam:assisted?sourceModel:null,propuesta:assisted?initial:null,contorno:i?null:structuredClone(lines[0]),limite:structuredClone(lines[1]),mask_rle:i?runs:null})
+ records.push({data,medsam:assisted?sourceModel:null,propuesta:assisted?initial:null,contorno:i?null:structuredClone(lines[0]),limite:structuredClone(lines[1]),mask_rle:i?runs:null,superposiciones:structuredClone(lines.slice(2))})
  $('count').textContent=records.length+' registros · '+estudio+' · '+data.metodo+' · '+r.PITS_pct+' %';if(input.cloud && originalBytes){
   const payload=JSON.stringify({record:records.at(-1),original:originalBytes,overlay:c.toDataURL('image/png').split(',')[1],baseline:baseline(),alpha:$('alpha').value,gastric:lines[0]})
   if(payload.length>24000000)return note('La imagen y la vista superan el límite. Exporta una copia local y usa una imagen menor.')
@@ -385,7 +403,7 @@ if(input.restored){
  reset(image,rec.data.origen);originalBytes=doc.original;sourceModel=rec.medsam
  $('reader').value=rec.data.lector;$('alpha').value=doc.alpha
  initial=rec.propuesta;assisted=rec.data.metodo==='asistida_experimental'
- lines=[rec.contorno||doc.gastric,rec.limite]
+ lines=[rec.contorno||doc.gastric,rec.limite,...(rec.superposiciones||[])]
  if(rec.mask_rle){
   external=new Uint8Array(w*h)
   for(const [k,n] of rec.mask_rle)external.fill(1,k,k+n)
