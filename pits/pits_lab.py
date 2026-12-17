@@ -2,9 +2,11 @@ from pathlib import Path
 import io,base64,hashlib
 from PIL import Image,ImageOps,ImageDraw
 import streamlit as st
+import streamlit.components.v1 as components
 from .motor import load,segment,synthetic,REV
 
 ROOT=Path(__file__).parent
+box_editor=components.declare_component("pits_box_editor",path=str(ROOT/"box_editor"))
 get_model=st.cache_resource(show_spinner=False)(load)
 
 def render(case):
@@ -21,18 +23,18 @@ def render(case):
             st.error('Imagen inválida. Usa de 64 píxeles por lado a 8 megapíxeles.')
             return
     else: im=synthetic()
-    st.info('Ajusta el recuadro al estómago. Al cambiar la imagen o el recuadro se reinicia el visor. Exporta antes tus mediciones.')
-    left,right=st.columns(2)
-    with right:
-        a,b=st.slider('Límites horizontales (%)',0,100,(25,75))
-        d,e=st.slider('Límites verticales (%)',0,100,(13,87))
-        box=[round(z*k/100) for z,k in zip([a,d,b,e],[im.width,im.height]*2)]
-        run=st.button('Segmentar con MedSAM',type='primary',disabled=a>=b or d>=e)
-    with left:
-        preview=im.copy()
-        ImageDraw.Draw(preview).rectangle(box,outline='#ffb300',width=max(2,im.width//160))
-        preview.thumbnail((410,310))
-        st.image(preview)
+    st.info('Dibuja el recuadro alrededor del estómago arrastrando con el ratón o el dedo. Pulsa Segmentar con MedSAM.')
+    buf=io.BytesIO()
+    im.save(buf,format="PNG")
+    image_id=hashlib.sha256(im.tobytes()).hexdigest()
+    box=[round(im.width*.25),round(im.height*.13),round(im.width*.75),round(im.height*.87)]
+    event=box_editor(image=base64.b64encode(buf.getvalue()).decode(),box=box,key="box_"+case+image_id,default=None)
+    run=False
+    if event:
+        box=event["box"]
+        token=(case,image_id,event["nonce"])
+        run=st.session_state.get("_egd_box_token")!=token
+        if run: st.session_state["_egd_box_token"]=token
     key=(case,tuple(box),hashlib.sha256(im.tobytes()).hexdigest(),bool(file))
     if st.session_state.get('_egd_segkey')!=key:
         st.session_state.pop('_egd_seg',None)
