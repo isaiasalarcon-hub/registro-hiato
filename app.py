@@ -61,6 +61,20 @@ h1,h2,h3,h4 {color:#173b53;}
 [data-testid="stTabs"] [role="tab"][aria-selected="true"] p {color:#173b53;}
 [data-testid="stTabs"] [data-baseweb="tab-highlight"] {background:#6798ab !important;}
 [data-testid="stTabs"] [role="tab"] {border-bottom:2px solid transparent;}
+
+/* Campos pendientes: naranja suave, solo en el control que falta. */
+[class*="st-key-pending_"]:has(.pending-field-marker) {
+    background:#fff3e4;
+    border:1px solid #e8b678;
+    border-radius:8px;
+    padding:6px 9px;
+}
+[class*="st-key-pending_"]:has(.pending-field-marker) [data-testid="stWidgetLabel"] p {
+    color:#995619;
+}
+[class*="st-key-pending_"] [data-testid="stElementContainer"]:has(.pending-field-marker) {
+    display:none;
+}
 </style>""",unsafe_allow_html=True)
 st.markdown('<div class="clinical-banner">REGISTRO HERNIAS DE HIATO - EGB - VIRGEN DEL ROCÍO</div>',unsafe_allow_html=True)
 st.warning("Entorno público de demostración. Solo datos ficticios. No introducir datos de pacientes reales.")
@@ -128,13 +142,32 @@ if st.session_state.page == "REGISTRO CLÍNICO":
         import logging
         logging.exception("Error al leer registro")
 
-def preop_fields(p, pre, prefix):
+def has_section_data(row):
+    return any(v not in ("",None) for k,v in row.items() if k != "NHC")
+
+def pending_widget(widget, label, *args, highlight=True, valid=None, **kwargs):
+    """Mark an unanswered visible field, using its current widget value."""
+    if not highlight:
+        return widget(label, *args, **kwargs)
+    with st.container(key="pending_"+kwargs["key"]):
+        value=widget(label, *args, **kwargs)
+        complete=valid(value) if valid is not None else (
+            value is not None and (bool(value.strip()) if isinstance(value,str)
+                                   else bool(value) if isinstance(value,(list,tuple)) else True))
+        if not complete:
+            st.markdown('<span class="pending-field-marker"></span>',unsafe_allow_html=True)
+    return value
+
+def pending_legend():
+    st.caption("Los campos en naranja están pendientes de rellenar.")
+
+def preop_fields(p, pre, prefix, highlight=False):
     p,pre=dict(p),dict(pre)
     def radio(d,k,label,choices,mapping=None):
         raw=str(d.get(k,"") or "").strip()
         norm=raw[:-2] if raw.endswith(".0") else raw
         norm=(mapping or {}).get(norm,norm.upper())
-        value=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k)
+        value=pending_widget(st.radio,label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k,highlight=highlight)
         if value is not None: d[k]=value
         return value
     def yn(d,k,label):
@@ -142,16 +175,16 @@ def preop_fields(p, pre, prefix):
     with st.container(border=True):
         st.markdown("#### Datos generales")
         dt=pd.to_datetime(p.get("FECHAINTERVENCION",""),errors="coerce")
-        date=st.date_input("Fecha de cirugía",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=prefix+"date")
+        date=pending_widget(st.date_input,"Fecha de cirugía",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key=prefix+"date",highlight=highlight)
         if date is not None: p["FECHAINTERVENCION"]=str(date)
         a,b,c,d=st.columns([2,1,1,2])
         with a: radio(p,"SEXO","Género",["HOMBRE","MUJER"],{"0":"MUJER","1":"HOMBRE"})
         with b:
-            age=st.text_input("Edad",value=str(p.get("EDAD","")).removesuffix(".0"),key=prefix+"age")
+            age=pending_widget(st.text_input,"Edad",value=str(p.get("EDAD","")).removesuffix(".0"),key=prefix+"age",highlight=highlight,valid=lambda x: x.isdigit() and 0<=int(x)<=120)
             if age and (not age.isdigit() or not 0<=int(age)<=120): st.error("Edad no válida")
             elif age: p["EDAD"]=age
         with c:
-            imc=st.text_input("IMC",value=str(p.get("IMC","")),key=prefix+"imc")
+            imc=pending_widget(st.text_input,"IMC",value=str(p.get("IMC","")),key=prefix+"imc",highlight=highlight)
             if imc: p["IMC"]=imc
         with d: radio(p,"ASA","ASA",["I","II","III","IV"],{"1":"I","2":"II","3":"III","4":"IV"})
     with st.container(border=True):
@@ -164,9 +197,9 @@ def preop_fields(p, pre, prefix):
         choices=["ERGE","DISFAGIA","DOLOR","ANEMIA","OTRO"]
         raw=str(pre.get("INDICACIÓN",""))
         initial=[x.strip() for x in raw.split(";") if x.strip() in choices]
-        selected=st.pills("Indicación",choices,default=initial,selection_mode="multi",key=prefix+"ind") or []
+        selected=pending_widget(st.pills,"Indicación",choices,default=initial,selection_mode="multi",key=prefix+"ind",highlight=highlight) or []
         if selected or initial: pre["INDICACIÓN"]="; ".join(selected)
-        if "OTRO" in selected: pre["MOTIVO_INDICACIÓN"]=st.text_input("Especificar otra indicación",value=str(pre.get("MOTIVO_INDICACIÓN","")),key=prefix+"otro")
+        if "OTRO" in selected: pre["MOTIVO_INDICACIÓN"]=pending_widget(st.text_input,"Especificar otra indicación",value=str(pre.get("MOTIVO_INDICACIÓN","")),key=prefix+"otro",highlight=highlight)
     with st.container(border=True):
         st.markdown("#### Pruebas complementarias")
         yn(pre,"ENDOSCOPIA","Endoscopia")
@@ -201,18 +234,18 @@ def preop_fields(p, pre, prefix):
                     if yn(pre,"OTROS_ORGANOS","Otros órganos")=="SÍ":
                         choices=["COLON","DELGADO","PANCREAS","BAZO"]
                         initial=[x.strip() for x in str(pre.get("ORGANOS_HERNIADOS","")).split(";") if x.strip() in choices]
-                        pre["ORGANOS_HERNIADOS"]="; ".join(st.pills("Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos") or [])
+                        pre["ORGANOS_HERNIADOS"]="; ".join(pending_widget(st.pills,"Órganos herniados",choices,default=initial,selection_mode="multi",key=prefix+"organos",highlight=highlight) or [])
     return p,pre
 
-def operator_fields(old,prefix,patient):
+def operator_fields(old,prefix,patient,highlight=False):
     d=dict(old)
     def pick(k,label,choices,mapping=None,dropdown=False):
         raw=str(d.get(k,"") or "").strip()
         norm=raw[:-2] if raw.endswith(".0") else raw
         norm=(mapping or {}).get(norm,norm.upper())
         index=choices.index(norm) if norm in choices else None
-        if dropdown: val=st.selectbox(label,choices,index=index,key=prefix+k)
-        else: val=st.radio(label,choices,index=index,horizontal=True,key=prefix+k)
+        if dropdown: val=pending_widget(st.selectbox,label,choices,index=index,key=prefix+k,highlight=highlight)
+        else: val=pending_widget(st.radio,label,choices,index=index,horizontal=True,key=prefix+k,highlight=highlight)
         if val is not None: d[k]=val
         return val
     def yn(k,label):
@@ -235,7 +268,7 @@ def operator_fields(old,prefix,patient):
         for col,k,label in [(a,"PUNTOS_ANTERIORES","Puntos anteriores"),(b,"PUNTOS_POSTERIORES","Puntos posteriores")]:
             raw=str(d.get(k,"") or "")
             with col:
-                val=st.text_input(label,value=raw.removesuffix(".0"),key=prefix+k)
+                val=pending_widget(st.text_input,label,value=raw.removesuffix(".0"),key=prefix+k,highlight=highlight,valid=lambda x: x.isdigit())
                 if val.isdigit(): d[k]=val
                 elif val: st.error("Introduce un número entero de puntos.")
     with st.container(border=True):
@@ -348,7 +381,9 @@ if st.session_state.page == "FICHA":
                 if name=="PREOPERATORIO":
                     _,_,p=rows["PACIENTES"]
                     _,_,pre=rows["PREOPERATORIO"]
-                    pnew,prenew=preop_fields(p,pre,"pre_"+nhc_selected+"_")
+                    highlight=has_section_data(pre)
+                    if highlight: pending_legend()
+                    pnew,prenew=preop_fields(p,pre,"pre_"+nhc_selected+"_",highlight=highlight)
                     if st.button("Guardar preoperatorio",key="save_preop_new",use_container_width=True):
                         save_preop(nhc_selected,pnew,prenew,rows)
                         st.session_state.saved_notice=True
@@ -356,7 +391,9 @@ if st.session_state.page == "FICHA":
                     continue
                 if name=="OPERATORIO":
                     idx,headers,old=rows[name]
-                    new=operator_fields(old,"op_"+nhc_selected+"_",rows["PACIENTES"][2])
+                    highlight=has_section_data(old)
+                    if highlight: pending_legend()
+                    new=operator_fields(old,"op_"+nhc_selected+"_",rows["PACIENTES"][2],highlight=highlight)
                     place=new.pop("LUGAR_CIRUGIA","")
                     urgent=new.pop("INGRESO_URGENTE","")
                     if st.button("Guardar operatorio",key="save_op_new",use_container_width=True):
@@ -386,17 +423,19 @@ if st.session_state.page == "FICHA":
                 if name=="POSTOPERATORIO":
                     idx,headers,old=rows[name]
                     new=dict(old)
+                    highlight=has_section_data(old)
+                    if highlight: pending_legend()
                     with st.container(border=True):
                         st.markdown("#### Postoperatorio")
                         raw=str(old.get("FECHAALTA","") or "")
                         dt=pd.to_datetime(raw,errors="coerce",dayfirst="/" in raw)
-                        date=st.date_input("Fecha de alta",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key="post_date_"+nhc_selected)
+                        date=pending_widget(st.date_input,"Fecha de alta",value=None if pd.isna(dt) else dt.date(),format="DD/MM/YYYY",key="post_date_"+nhc_selected,highlight=highlight)
                         if date is not None: new["FECHAALTA"]=str(date)
                         def post_yn(k,label):
                             raw=str(old.get(k,"") or "").strip().upper().removesuffix(".0")
                             norm={"0":"NO","1":"SÍ","SI":"SÍ"}.get(raw,raw)
                             choices=["SÍ","NO"]
-                            val=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key="post_"+nhc_selected+"_"+k)
+                            val=pending_widget(st.radio,label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key="post_"+nhc_selected+"_"+k,highlight=highlight)
                             if val is not None: new[k]=val
                             return val
                         left,right=st.columns([1,2])
@@ -431,13 +470,20 @@ if st.session_state.page == "FICHA":
                         with sub:
                             suffix=f"_{m}M"
                             prefix=f"seg_{nhc_selected}_{m}_"
+                            # Do not mark future reviews unless they already contain data.
+                            review_data=any(k.endswith(suffix) and v not in ("",None) for k,v in old.items())
+                            raw_surgery=str(rows["PACIENTES"][2].get("FECHAINTERVENCION","") or "")
+                            surgery=pd.to_datetime(raw_surgery,errors="coerce",dayfirst="/" in raw_surgery)
+                            due=not pd.isna(surgery) and surgery.normalize()+pd.DateOffset(months=m)<=pd.Timestamp.now(tz="Europe/Madrid").tz_localize(None).normalize()
+                            highlight=review_data or (has_section_data(old) and due)
+                            if highlight: pending_legend()
                             new=dict(old)
                             def follow_yn(k,label):
                                 field=k+suffix
-                                raw=str(old.get(field,"") or "").strip().upper()
+                                raw=str(old.get(field,"") or "").strip().upper().removesuffix(".0")
                                 norm={"0":"NO","1":"SÍ","SI":"SÍ"}.get(raw,raw)
                                 choices=["SÍ","NO"]
-                                val=st.radio(label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k)
+                                val=pending_widget(st.radio,label,choices,index=choices.index(norm) if norm in choices else None,horizontal=True,key=prefix+k,highlight=highlight)
                                 if val is not None: new[field]=val
                                 return val
                             with st.container(border=True):
@@ -456,14 +502,14 @@ if st.session_state.page == "FICHA":
                                         with st.container(border=True):
                                             choices=["NORMAL","RECIDIVA","ESTENOSIS","GASTROPARESIA"]
                                             raw=str(old.get("RESULTADO_EGD"+suffix,"") or "")
-                                            val=st.radio("Resultado EGD",choices,index=choices.index(raw) if raw in choices else None,horizontal=True,key=prefix+"resultado")
+                                            val=pending_widget(st.radio,"Resultado EGD",choices,index=choices.index(raw) if raw in choices else None,horizontal=True,key=prefix+"resultado",highlight=highlight)
                                             if val is not None: new["RESULTADO_EGD"+suffix]=val
                                 left,right=st.columns([1,3])
                                 with left: eda=follow_yn("ENDOSCOPIA","Endoscopia")
                                 if eda=="SÍ":
                                     with right:
                                         with st.container(border=True):
-                                            new["RESULTADO_ENDOSCOPIA"+suffix]=st.text_area("Hallazgos endoscópicos",value=str(old.get("RESULTADO_ENDOSCOPIA"+suffix,"") or ""),key=prefix+"eda_text")
+                                            new["RESULTADO_ENDOSCOPIA"+suffix]=pending_widget(st.text_area,"Hallazgos endoscópicos",value=str(old.get("RESULTADO_ENDOSCOPIA"+suffix,"") or ""),key=prefix+"eda_text",highlight=highlight)
                             with st.container(border=True):
                                 st.markdown("#### Recidiva")
                                 left,right=st.columns(2)
